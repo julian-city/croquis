@@ -315,6 +315,21 @@ i18n_dict <- list(
     fr = "Erreur lors du chargement du fichier\u00a0: %s",
     es = "Error al cargar el archivo: %s"
   ),
+  notif_gtfs_not_zip = c(
+    en = "\"%s\" is not a .zip file. Please upload a GTFS feed as a .zip archive.",
+    fr = "\u00ab\u00a0%s\u00a0\u00bb n'est pas un fichier .zip. Veuillez t\u00e9l\u00e9verser un GTFS sous forme d'archive .zip.",
+    es = "\"%s\" no es un archivo .zip. Por favor, cargue un GTFS como archivo .zip."
+  ),
+  notif_gtfs_bad_zip = c(
+    en = "\"%s\" could not be opened as a .zip archive. The file may be corrupted.",
+    fr = "\u00ab\u00a0%s\u00a0\u00bb n'a pas pu \u00eatre ouvert comme archive .zip. Le fichier est peut-\u00eatre corrompu.",
+    es = "\"%s\" no se pudo abrir como archivo .zip. Es posible que el archivo est\u00e9 da\u00f1ado."
+  ),
+  notif_gtfs_missing_files = c(
+    en = "\"%s\" does not appear to be a valid GTFS. Missing required files: %s",
+    fr = "\u00ab\u00a0%s\u00a0\u00bb ne semble pas \u00eatre un GTFS valide. Fichiers requis manquants\u00a0: %s",
+    es = "\"%s\" no parece ser un GTFS v\u00e1lido. Faltan archivos obligatorios: %s"
+  ),
   notif_load_sample_error = c(
     en = "Error loading %s: %s",
     fr = "Erreur lors du chargement de %s\u00a0: %s",

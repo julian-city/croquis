@@ -1122,6 +1122,53 @@ croquis <- function(ssfs = NULL, lang = "en") {
     # Handle gtfs file upload
     observeEvent(input$load_gtfs, {
       req(input$load_gtfs)
+
+      # Validate the upload before handing it to gtfstools. The fileInput's
+      # `accept = ".zip"` is only a hint to the browser's file picker, so
+      # users can still select any file type.
+      notify_invalid <- function(key, ...) {
+        showNotification(
+          sprintf(tr(key, lang()), ...),
+          type = "error",
+          duration = 10
+        )
+      }
+
+      # 1. Must have a .zip extension
+      if (tolower(tools::file_ext(input$load_gtfs$name)) != "zip") {
+        notify_invalid("notif_gtfs_not_zip", input$load_gtfs$name)
+        return()
+      }
+
+      # 2. Must be a readable zip archive
+      zip_contents <- tryCatch(
+        utils::unzip(input$load_gtfs$datapath, list = TRUE)$Name,
+        error = function(e) NULL,
+        warning = function(w) NULL
+      )
+      if (is.null(zip_contents)) {
+        notify_invalid("notif_gtfs_bad_zip", input$load_gtfs$name)
+        return()
+      }
+
+      # 3. Must contain the required GTFS tables at the root of the archive
+      required_gtfs_files <- c(
+        "agency.txt",
+        "routes.txt",
+        "stops.txt",
+        "stop_times.txt",
+        "trips.txt"
+      )
+      missing_gtfs_files <- setdiff(required_gtfs_files, zip_contents)
+      if (length(missing_gtfs_files) > 0) {
+        notify_invalid(
+          "notif_gtfs_missing_files",
+          input$load_gtfs$name,
+          paste(missing_gtfs_files, collapse = ", ")
+        )
+        return()
+      }
+
       tryCatch(
         {
           loaded_gtfs <- gtfstools::read_gtfs(input$load_gtfs$datapath)

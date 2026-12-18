@@ -718,7 +718,10 @@ gtfs_to_ssfs <- function(
   #if there are no shapes in gtfs table names, then create it using osrm
   #ONLY WHEN route type is 3,5,11 (bus, cable tram and trolleybus)
 
-  if (!"shapes" %in% gtfs_table_names | nrow(gtfs$shapes) == 0) {
+  # `||` short-circuits: when shapes is absent, gtfs$shapes is NULL and
+  # nrow(NULL) == 0 would yield logical(0), making `if()` error with
+  # "argument is of length zero".
+  if (!"shapes" %in% gtfs_table_names || nrow(gtfs$shapes) == 0) {
     # if shapes table is provided but is empty, create it
     message("shapes missing from GTFS, created them.")
 
