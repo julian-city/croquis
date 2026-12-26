@@ -56,7 +56,8 @@ node, last node, and middle node.</p>
 <span>  <span class="va">new_lng</span>,</span>
 <span>  <span class="va">new_lat</span>,</span>
 <span>  <span class="va">drawing_mode</span>,</span>
-<span>  <span class="va">routing_server</span></span>
+<span>  <span class="va">routing_server</span>,</span>
+<span>  preserve_shape <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -92,6 +93,15 @@ node, last node, and middle node.</p>
 
 <dt id="arg-routing-server">routing_server<a class="anchor" aria-label="anchor" href="#arg-routing-server"></a></dt>
 <dd><p>Character. The routing server to use (e.g. <code>"Valhalla"</code>, <code>"OSRM"</code>).</p></dd>
+
+
+<dt id="arg-preserve-shape">preserve_shape<a class="anchor" aria-label="anchor" href="#arg-preserve-shape"></a></dt>
+<dd><p>Logical. Only used when <code>drawing_mode</code> is <code>"free"</code>.
+If <code>TRUE</code>, the existing shape points between the neighbouring nodes are
+kept and bent smoothly towards the new position (see
+<code>elasticMoveNode()</code>); the neighbouring nodes stay fixed. If <code>FALSE</code>
+(default), the segments to the neighbouring nodes are redrawn as straight
+lines.</p></dd>
 
 </dl></div>
     <div class="section level2">

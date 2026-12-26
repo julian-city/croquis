@@ -14,7 +14,8 @@ rerouteNodeSegments(
   new_lng,
   new_lat,
   drawing_mode,
-  routing_server
+  routing_server,
+  preserve_shape = FALSE
 )
 ```
 
@@ -48,6 +49,14 @@ rerouteNodeSegments(
 - routing_server:
 
   Character. The routing server to use (e.g. `"Valhalla"`, `"OSRM"`).
+
+- preserve_shape:
+
+  Logical. Only used when `drawing_mode` is `"free"`. If `TRUE`, the
+  existing shape points between the neighbouring nodes are kept and bent
+  smoothly towards the new position (see `elasticMoveNode()`); the
+  neighbouring nodes stay fixed. If `FALSE` (default), the segments to
+  the neighbouring nodes are redrawn as straight lines.
 
 ## Value
 
