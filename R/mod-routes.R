@@ -171,6 +171,10 @@ routesServer <- function(
     editing_existing_itin <- reactiveVal(FALSE)
     prepend_mode <- reactiveVal(FALSE)
     drawing_mode_reactive <- reactiveVal("network")
+    # Free drawing: keep the existing shape (elastic bend) when moving a
+    # waypoint, instead of redrawing straight lines. Re-checked each time
+    # free drawing mode is entered (see observer near the drawing mode toggle).
+    preserve_shape <- reactiveVal(TRUE)
 
     # Track when a marker was last clicked
     last_marker_click_time <- reactiveVal(0)
@@ -249,7 +253,8 @@ routesServer <- function(
         new_lng,
         new_lat,
         drawing_mode_reactive(),
-        routing_server()
+        routing_server(),
+        preserve_shape = preserve_shape()
       )
 
       route_points(result$points)
@@ -1370,7 +1375,7 @@ routesServer <- function(
     output$drawing_mode_toggle_ui <- renderUI({
       is_free <- isTRUE(drawing_mode_reactive() == "free")
 
-      div(
+      mode_toggle <- div(
         class = "prepend-toggle-container",
         tags$span(
           style = "font-size: 12px;",
@@ -1393,12 +1398,44 @@ routesServer <- function(
           tr("routes_mode_free", lang())
         )
       )
+
+      # "Keep shape" checkbox: an on/off option (not a choice between two
+      # modes like the toggle above), only relevant in free drawing mode
+      keep_shape_option <- if (is_free) {
+        div(
+          class = "preserve-shape-option",
+          title = tr("routes_keep_shape_title", lang()),
+          tags$label(
+            tags$input(
+              type = "checkbox",
+              checked = if (isTRUE(preserve_shape())) "checked" else NULL,
+              onchange = sprintf(
+                "Shiny.setInputValue('%s', this.checked, {priority: 'event'})",
+                session$ns("preserve_shape_checkbox")
+              )
+            ),
+            tags$span(tr("routes_keep_shape_label", lang()))
+          )
+        )
+      }
+
+      tagList(mode_toggle, keep_shape_option)
     })
 
     observeEvent(input$drawing_mode_toggle_state, {
       drawing_mode_reactive(
         if (isTRUE(input$drawing_mode_toggle_state)) "free" else "network"
       )
+    })
+
+    observeEvent(input$preserve_shape_checkbox, {
+      preserve_shape(isTRUE(input$preserve_shape_checkbox))
+    })
+
+    # Re-check "keep shape" whenever free drawing mode is entered (manually or
+    # automatically from the route type). reactiveVal only fires on change.
+    observeEvent(drawing_mode_reactive(), {
+      if (identical(drawing_mode_reactive(), "free")) preserve_shape(TRUE)
     })
 
     # --- Map initialization and rendering ---
@@ -1875,7 +1912,8 @@ routesServer <- function(
             stop_coords[1],
             stop_coords[2],
             drawing_mode_reactive(),
-            routing_server()
+            routing_server(),
+            preserve_shape = preserve_shape()
           )
 
           # Adopt stop properties on the moved node
@@ -2091,10 +2129,15 @@ routesServer <- function(
             if (dists[i] < threshold) {
               new_pt_idx <- curr_points$index[i] + 1
 
+              # Snap the waypoint onto the line (the click can be up to
+              # 15 px off it) so that inserting it does not alter the shape
+              snap_lng <- p1_lng[i] + t_clamped[i] * (p2_lng[i] - p1_lng[i])
+              snap_lat <- p1_lat[i] + t_clamped[i] * (p2_lat[i] - p1_lat[i])
+
               new_point <- data.frame(
                 index = new_pt_idx,
-                lng = click$lng,
-                lat = click$lat
+                lng = snap_lng,
+                lat = snap_lat
               )
 
               new_points <- rbind(
@@ -2121,8 +2164,8 @@ routesServer <- function(
               new_node <-
                 data.frame(
                   node_id = max(nodes_a$node_id) + 1,
-                  lng = click$lng,
-                  lat = click$lat,
+                  lng = snap_lng,
+                  lat = snap_lat,
                   is_stop = FALSE,
                   stop_id = "",
                   stop_name = "",
@@ -2140,7 +2183,7 @@ routesServer <- function(
               route_points(curr_points)
               route_nodes(curr_nodes)
 
-              showNotification("Waypoint added along route", type = "message")
+              showNotification(tr("notif_wp_added", lang()), type = "message")
             }
 
             if (!point_added) {

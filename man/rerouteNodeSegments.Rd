@@ -11,7 +11,8 @@ rerouteNodeSegments(
   new_lng,
   new_lat,
   drawing_mode,
-  routing_server
+  routing_server,
+  preserve_shape = FALSE
 )
 }
 \arguments{
@@ -30,6 +31,13 @@ rerouteNodeSegments(
 \item{drawing_mode}{Character. Either \code{"network"} or \code{"free"}.}
 
 \item{routing_server}{Character. The routing server to use (e.g. \code{"Valhalla"}, \code{"OSRM"}).}
+
+\item{preserve_shape}{Logical. Only used when \code{drawing_mode} is \code{"free"}.
+If \code{TRUE}, the existing shape points between the neighbouring nodes are
+kept and bent smoothly towards the new position (see
+\code{elasticMoveNode()}); the neighbouring nodes stay fixed. If \code{FALSE}
+(default), the segments to the neighbouring nodes are redrawn as straight
+lines.}
 }
 \value{
 A list with elements \code{nodes} and \code{points}, each a data frame with

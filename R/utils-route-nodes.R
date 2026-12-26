@@ -18,6 +18,12 @@
 #' @param new_lat Numeric. New latitude for the node.
 #' @param drawing_mode Character. Either `"network"` or `"free"`.
 #' @param routing_server Character. The routing server to use (e.g. `"Valhalla"`, `"OSRM"`).
+#' @param preserve_shape Logical. Only used when `drawing_mode` is `"free"`.
+#'   If `TRUE`, the existing shape points between the neighbouring nodes are
+#'   kept and bent smoothly towards the new position (see
+#'   `elasticMoveNode()`); the neighbouring nodes stay fixed. If `FALSE`
+#'   (default), the segments to the neighbouring nodes are redrawn as straight
+#'   lines.
 #' @return A list with elements `nodes` and `points`, each a data frame with
 #'   updated coordinates and indices. Row names are reset to
 #'   `1:nrow(...)`.
@@ -29,7 +35,8 @@ rerouteNodeSegments <- function(
   new_lng,
   new_lat,
   drawing_mode,
-  routing_server
+  routing_server,
+  preserve_shape = FALSE
 ) {
   # --- Single node ---
   if (nrow(nodes) == 1) {
@@ -39,6 +46,11 @@ rerouteNodeSegments <- function(
     points$lat <- new_lat
 
     return(list(nodes = nodes, points = points))
+  }
+
+  # --- Free drawing, keep the existing shape ---
+  if (identical(drawing_mode, "free") && isTRUE(preserve_shape)) {
+    return(elasticMoveNode(nodes, points, node_idx, new_lng, new_lat))
   }
 
   # --- First node ---
@@ -138,8 +150,11 @@ rerouteNodeSegments <- function(
       routing_server = routing_server
     )
 
+    # Drop the first (moved node) and last (next node) rows. Negative
+    # indexing yields zero rows for a 2-row segment, whereas
+    # 2:(nrow - 1) would evaluate to 2:1 and duplicate the segment backwards.
     points_c <-
-      segment_c[2:(nrow(segment_c) - 1), ] |>
+      segment_c[-c(1, nrow(segment_c)), , drop = FALSE] |>
       mutate(index = row_number() + points_b_idx_max, .before = "lng")
 
     points_bc <- rbind(points_b, points_c)
@@ -167,6 +182,86 @@ rerouteNodeSegments <- function(
 
   row.names(points) <- 1:nrow(points)
   row.names(nodes) <- 1:nrow(nodes)
+
+  list(nodes = nodes, points = points)
+}
+
+#' Move a node while keeping the shape around it (elastic move)
+#'
+#' Moves the node at row `node_idx` to new coordinates and bends the existing
+#' shape towards it instead of redrawing it. Every shape point between the
+#' previous node and the next node is shifted by a fraction of the move: 1 at
+#' the moved node, tapering linearly (by distance along the line) to 0 at the
+#' neighbouring nodes, which stay fixed. When the first (or last) node is
+#' moved, the shape points before (or after) it move with it in full.
+#'
+#' The number of points is unchanged, so node and point indices are not
+#' modified; only coordinates change.
+#'
+#' @param nodes Data frame of route nodes (see `rerouteNodeSegments()`).
+#' @param points Data frame of route points with columns `index`, `lng`,
+#'   `lat`.
+#' @param node_idx Integer. Row index (not `node_id`) of the node being moved.
+#' @param new_lng,new_lat Numeric. New coordinates for the node.
+#' @return A list with elements `nodes` and `points`.
+#' @noRd
+elasticMoveNode <- function(nodes, points, node_idx, new_lng, new_lat) {
+  n_pts <- nrow(points)
+  k <- nodes$index[node_idx]
+
+  d_lng <- new_lng - points$lng[k]
+  d_lat <- new_lat - points$lat[k]
+
+  # Length of the edge ending at each point (equirectangular approximation,
+  # accurate enough at city scale). edge_len[j] is the edge from j - 1 to j.
+  lng_scale <- cos(points$lat[k] * pi / 180)
+  edge_len <- c(
+    0,
+    sqrt((diff(points$lng) * lng_scale)^2 + diff(points$lat)^2)
+  )
+
+  # Fraction (0 to 1) of the distance travelled along the ascending point
+  # indices `ix` (at least 2). Falls back to an index-based ramp when the
+  # span has zero length (duplicate points).
+  ramp_up <- function(ix) {
+    d <- cumsum(c(0, edge_len[ix[-1]]))
+    total <- d[length(d)]
+    if (total > 0) d / total else seq(0, 1, length.out = length(ix))
+  }
+
+  w <- numeric(n_pts)
+
+  # Left side: from the previous node (weight 0) up to the moved node (1).
+  # The first node drags any shape tail before it in full.
+  if (node_idx == 1) {
+    w[1:k] <- 1
+  } else {
+    lo <- nodes$index[node_idx - 1]
+    if (lo < k) w[lo:k] <- ramp_up(lo:k)
+  }
+
+  # Right side: from the moved node (1) down to the next node (0).
+  # The last node drags any shape tail after it in full.
+  if (node_idx == nrow(nodes)) {
+    w[k:n_pts] <- 1
+  } else {
+    hi <- nodes$index[node_idx + 1]
+    if (hi > k) w[k:hi] <- 1 - ramp_up(k:hi)
+  }
+
+  w[k] <- 1
+
+  points$lng <- points$lng + w * d_lng
+  points$lat <- points$lat + w * d_lat
+  # Exact coordinates for the moved node (avoids floating-point drift)
+  points$lng[k] <- new_lng
+  points$lat[k] <- new_lat
+
+  nodes$lng[node_idx] <- new_lng
+  nodes$lat[node_idx] <- new_lat
+
+  row.names(points) <- seq_len(n_pts)
+  row.names(nodes) <- seq_len(nrow(nodes))
 
   list(nodes = nodes, points = points)
 }

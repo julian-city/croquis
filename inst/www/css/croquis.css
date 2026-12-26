@@ -607,6 +607,32 @@ body {
   margin-bottom: 6px;
 }
 
+/* "Keep shape" checkbox (free drawing only): smaller and italic, to sit
+   below the Network/Free mode labels and the panel description in the
+   visual hierarchy. Overrides Bootstrap's bold label. */
+#routes-drawing-panel .preserve-shape-option {
+  padding: 0 4px;
+  margin-bottom: 6px;
+}
+
+#routes-drawing-panel .preserve-shape-option label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 11px;
+  font-style: italic;
+  font-weight: normal;
+  cursor: pointer;
+}
+
+#routes-drawing-panel .preserve-shape-option input[type="checkbox"] {
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: #B2182B;
+  cursor: pointer;
+}
+
 /* Toggle switch */
 .toggle-switch {
   position: relative;

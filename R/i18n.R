@@ -579,9 +579,9 @@ i18n_dict <- list(
     es = "Cree y edite las geometr\u00edas de las rutas seleccionando las paradas en el orden deseado y creando puntos de paso haciendo clic en el mapa y a lo largo de la ruta. Puede eliminar puntos de paso o quitar paradas de un itinerario con clic derecho."
   ),
   instr_s3_li4 = c(
-    en = "Move a waypoint by clicking on it and activating editing mode. Click on the desired location on the map or on a stop to move the waypoint there. If clicked on a stop, it will be added to the sequence.",
-    fr = "D\u00e9placez un point de passage en cliquant dessus pour activer le mode d'\u00e9dition. Cliquez sur l'emplacement souhait\u00e9 sur la carte ou sur un arr\u00eat pour y d\u00e9placer le point de passage. Si vous cliquez sur un arr\u00eat, celui-ci sera ajout\u00e9 \u00e0 la s\u00e9quence.",
-    es = "Mueva un punto de paso haciendo clic en \u00e9l para activar el modo de edici\u00f3n. Haga clic en la ubicaci\u00f3n deseada en el mapa o en una parada para mover el punto de paso all\u00ed. Si hace clic en una parada, esta se agregar\u00e1 a la secuencia."
+    en = "Move a waypoint by clicking on it and activating editing mode. Click on the desired location on the map or on a stop to move the waypoint there. If clicked on a stop, it will be added to the sequence. In free drawing mode, the \"Keep shape when moving waypoints\" option bends the existing shape towards the moved waypoint instead of redrawing straight lines.",
+    fr = "D\u00e9placez un point de passage en cliquant dessus pour activer le mode d'\u00e9dition. Cliquez sur l'emplacement souhait\u00e9 sur la carte ou sur un arr\u00eat pour y d\u00e9placer le point de passage. Si vous cliquez sur un arr\u00eat, celui-ci sera ajout\u00e9 \u00e0 la s\u00e9quence. En mode dessin libre, l'option \u00ab Conserver le trac\u00e9 en d\u00e9pla\u00e7ant les points de passage \u00bb courbe le trac\u00e9 existant vers le point de passage d\u00e9plac\u00e9 au lieu de redessiner des lignes droites.",
+    es = "Mueva un punto de paso haciendo clic en \u00e9l para activar el modo de edici\u00f3n. Haga clic en la ubicaci\u00f3n deseada en el mapa o en una parada para mover el punto de paso all\u00ed. Si hace clic en una parada, esta se agregar\u00e1 a la secuencia. En el modo de dibujo libre, la opci\u00f3n \u00abConservar el trazado al mover puntos de paso\u00bb curva el trazado existente hacia el punto de paso movido en lugar de redibujar l\u00edneas rectas."
   ),
   instr_s3_li5 = c(
     en = "Toggle between network and simple drawing modes. Network drawing mode calculates the path along the OpenStreetMap road network between stops and waypoints.",
@@ -1058,6 +1058,16 @@ i18n_dict <- list(
     fr = "Dessin libre",
     es = "Dibujo libre"
   ),
+  routes_keep_shape_label = c(
+    en = "Keep shape when moving waypoints",
+    fr = "Conserver le trac\u00e9 en d\u00e9pla\u00e7ant les points de passage",
+    es = "Conservar el trazado al mover puntos de paso"
+  ),
+  routes_keep_shape_title = c(
+    en = "Checked: moving a waypoint bends the existing shape smoothly, keeping all of its points; neighbouring stops and waypoints stay fixed. Unchecked: moving a waypoint redraws straight lines to the neighbouring stops or waypoints.",
+    fr = "Coch\u00e9 : d\u00e9placer un point de passage courbe le trac\u00e9 existant en douceur en conservant tous ses points ; les arr\u00eats et points de passage voisins restent fixes. D\u00e9coch\u00e9 : d\u00e9placer un point de passage redessine des lignes droites vers les arr\u00eats ou points de passage voisins.",
+    es = "Marcado: mover un punto de paso curva suavemente el trazado existente y conserva todos sus puntos; las paradas y puntos de paso vecinos permanecen fijos. Desmarcado: mover un punto de paso redibuja l\u00edneas rectas hacia las paradas o puntos de paso vecinos."
+  ),
 
   # -- Route form labels --------------------------------------------------
   lbl_route_id = c(
@@ -1391,6 +1401,11 @@ i18n_dict <- list(
     en = "Selected waypoint no longer exists.",
     fr = "Le point de passage s\u00e9lectionn\u00e9 n'existe plus.",
     es = "El punto de paso seleccionado ya no existe."
+  ),
+  notif_wp_added = c(
+    en = "Waypoint added along route",
+    fr = "Point de passage ajout\u00e9 le long de la ligne",
+    es = "Punto de paso agregado a lo largo de la ruta"
   ),
   notif_wp_moved = c(
     en = "Waypoint moved",
