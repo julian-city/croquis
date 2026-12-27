@@ -129,6 +129,11 @@ body {
   max-width: 450px;
 }
 
+/* Keep notifications from covering the unsaved itinerary changes dialog */
+body:has(.itin-unsaved-dialog) #shiny-notification-panel {
+  z-index: 1030; /* below the Bootstrap modal backdrop (1040) */
+}
+
 /* Floating panel styles for map-centric modules */
 .map-container {
   position: relative;
@@ -1515,7 +1520,7 @@ body {
  /* Calendar config */
 
  .modal-content {
-  background-color: #F9F5ED;
+  background-color: var(--bg-color);
 }
 
  .sched-config-buttons {

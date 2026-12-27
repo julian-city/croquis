@@ -18,7 +18,9 @@ function toggleRouteExpand(routeId) {
 
 // Edit route details (pencil icon on route row)
 function editRouteFromList(routeId) {
-  Shiny.setInputValue(routesNs + 'route_list_edit_click', {id: routeId, ts: Math.random()}, {priority: 'event'});
+  guardItinDraft(function() {
+    Shiny.setInputValue(routesNs + 'route_list_edit_click', {id: routeId, ts: Math.random()}, {priority: 'event'});
+  });
 }
 
 // Duplicate route
@@ -80,7 +82,8 @@ Shiny.addCustomMessageHandler('scrollToRoute', function(routeId) {
   }, 100);
 });
 
-// Track editing mode to disable undo / redo
+// Track editing mode to disable undo / redo and guard unsaved changes
+// (see guardItinDraft() in itineraries.js)
 Shiny.addCustomMessageHandler('setEditingMode', function(editing) {
   window.croquis_editing_mode = !!editing;
   Shiny.setInputValue('routes_editing_active', !!editing, {priority: 'event'});

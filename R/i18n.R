@@ -80,6 +80,12 @@ i18n_dict <- list(
   # ========================================================================
   btn_save = c(en = "Save", fr = "Enregistrer", es = "Guardar"),
   btn_cancel = c(en = "Cancel", fr = "Annuler", es = "Cancelar"),
+  btn_discard = c(en = "Discard", fr = "Abandonner", es = "Descartar"),
+  btn_keep_editing = c(
+    en = "Keep editing",
+    fr = "Continuer l'\u00e9dition",
+    es = "Seguir editando"
+  ),
   btn_create = c(en = "Create", fr = "Cr\u00e9er", es = "Crear"),
   btn_apply = c(en = "Apply", fr = "Appliquer", es = "Aplicar"),
   btn_delete = c(en = "Delete", fr = "Supprimer", es = "Eliminar"),
@@ -1433,6 +1439,16 @@ i18n_dict <- list(
     en = "Stop already in route stop sequence. Cannot add stop again.",
     fr = "L'arr\u00eat est d\u00e9j\u00e0 dans la s\u00e9quence d'arr\u00eats de la ligne. Impossible de l'ajouter \u00e0 nouveau.",
     es = "La parada ya est\u00e1 en la secuencia de paradas de la ruta. No se puede agregar de nuevo."
+  ),
+  itin_unsaved_title = c(
+    en = "Unsaved changes",
+    fr = "Modifications non enregistr\u00e9es",
+    es = "Cambios sin guardar"
+  ),
+  itin_unsaved_msg = c(
+    en = "Save or discard changes to itinerary %s?",
+    fr = "Enregistrer ou abandonner les modifications apport\u00e9es au parcours type %s\u00a0?",
+    es = "\u00bfGuardar o descartar los cambios del itinerario %s?"
   ),
   notif_editing_itin = c(
     en = "Editing itinerary: %s",

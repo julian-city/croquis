@@ -133,6 +133,12 @@ routesServer <- function(
     itin_editing_id <- reactiveVal(NULL)
     itin_adding_for_route <- reactiveVal(NULL)
 
+    # Nodes and points as they were when editing started, used to detect
+    # unsaved changes
+    itin_baseline <- reactiveVal(NULL)
+    # Form values and follow-up of the open unsaved changes dialog
+    itin_leave_pending <- reactiveVal(NULL)
+
     # itin ids highlighted on map
     highlighted_itin_ids <- reactiveVal(character(0))
 
@@ -219,6 +225,7 @@ routesServer <- function(
       ))
 
       active_itin_id(NULL)
+      itin_baseline(NULL)
       selected_point_index(NULL)
       waypoint_temp_point(NULL)
       prepend_mode(FALSE)
@@ -1016,6 +1023,8 @@ routesServer <- function(
         route_nodes(nodes_df)
       }
 
+      itin_baseline(list(nodes = route_nodes(), points = route_points()))
+
       # Center map on itinerary
       bbox <- st_bbox(shape_data$geometry)
       leaflet::leafletProxy("routes_map") |>
@@ -1076,6 +1085,7 @@ routesServer <- function(
       new_itin_id <- paste0(route_id, "_", direction_id, "_", variant_num)
       active_itin_id(new_itin_id)
       editing_existing_itin(FALSE)
+      itin_baseline(list(nodes = route_nodes(), points = route_points()))
     })
 
     # Recalculate itin_id when direction changes in inline form
@@ -1122,16 +1132,17 @@ routesServer <- function(
       active_itin_id(new_itin_id)
     })
 
-    # Save itinerary from inline form
-    observeEvent(input$itin_list_save_data, {
-      data <- input$itin_list_save_data
+    # Save the itinerary being edited or added.
+    # data: list(itin_id, direction_id, trip_headsign) from the inline form.
+    # Returns TRUE if saved, FALSE if validation failed (the draft is kept).
+    saveItin <- function(data) {
       new_itin_id <- trimws(data$itin_id)
       new_direction <- as.integer(data$direction_id)
       new_headsign <- trimws(data$trip_headsign)
 
       if (new_itin_id == "") {
         showNotification(tr("notif_itin_id_empty", lang()), type = "warning")
-        return()
+        return(FALSE)
       }
 
       if (new_headsign == "") {
@@ -1139,7 +1150,7 @@ routesServer <- function(
           tr("notif_itin_headsign_empty", lang()),
           type = "warning"
         )
-        return()
+        return(FALSE)
       }
 
       current_data <- ssfs()
@@ -1157,7 +1168,7 @@ routesServer <- function(
             tr("notif_itin_id_exists", lang()),
             type = "warning"
           )
-          return()
+          return(FALSE)
         }
 
         if (nrow(curr_points) < 2) {
@@ -1165,7 +1176,7 @@ routesServer <- function(
             tr("notif_itin_min_points", lang()),
             type = "warning"
           )
-          return()
+          return(FALSE)
         }
 
         route_id <- current_data$itin$route_id[
@@ -1216,6 +1227,7 @@ routesServer <- function(
         clearInputs()
         session$sendCustomMessage("scrollToRoute", route_id)
         showNotification(tr("notif_itin_saved", lang()), type = "message")
+        return(TRUE)
       } else if (!is.null(itin_adding_for_route())) {
         # --- ADDING NEW ITINERARY ---
 
@@ -1224,7 +1236,7 @@ routesServer <- function(
             "This itinerary ID already exists.",
             type = "warning"
           )
-          return()
+          return(FALSE)
         }
 
         if (nrow(curr_points) < 2) {
@@ -1232,7 +1244,7 @@ routesServer <- function(
             tr("notif_itin_draw_first", lang()),
             type = "warning"
           )
-          return()
+          return(FALSE)
         }
 
         route_id <- itin_adding_for_route()
@@ -1265,12 +1277,125 @@ routesServer <- function(
         clearInputs()
         session$sendCustomMessage("scrollToRoute", route_id)
         showNotification(tr("notif_itin_saved", lang()), type = "message")
+        return(TRUE)
       }
+
+      FALSE
+    }
+
+    # Save itinerary from inline form
+    observeEvent(input$itin_list_save_data, {
+      saveItin(input$itin_list_save_data)
     })
 
     # Cancel itinerary editing
     observeEvent(input$itin_list_cancel_click, {
       clearInputs()
+    })
+
+    # --- Unsaved changes guard ---
+    # The client holds any action that would leave or erase the itinerary being
+    # edited (see guardItinDraft() in itineraries.js) until it receives
+    # "resumeItinAction".
+
+    resumeItinAction <- function() {
+      session$sendCustomMessage("resumeItinAction", TRUE)
+    }
+
+    observeEvent(input$itin_leave_request, {
+      editing_id <- itin_editing_id()
+
+      if (is.null(editing_id) && is.null(itin_adding_for_route())) {
+        resumeItinAction()
+        return()
+      }
+
+      # Values the form started with
+      saved <- if (is.null(editing_id)) {
+        list(
+          itin_id = active_itin_id(),
+          direction_id = active_direction_id(),
+          trip_headsign = ""
+        )
+      } else {
+        current_itin <- ssfs()$itin
+        as.list(sf::st_drop_geometry(
+          current_itin[current_itin$itin_id == editing_id, ]
+        ))[c("itin_id", "direction_id", "trip_headsign")]
+      }
+
+      # The form is not on the page if its route was collapsed
+      form <- input$itin_leave_request$form
+      if (is.null(form)) {
+        form <- saved
+      }
+
+      changed <- itinDraftChanged(
+        nodes = route_nodes(),
+        points = route_points(),
+        form = form,
+        baseline = itin_baseline(),
+        saved = if (!is.null(editing_id)) saved
+      )
+
+      if (!changed) {
+        resumeItinAction()
+        return()
+      }
+
+      itin_leave_pending(list(
+        form = form,
+        # Clicking the pencil of the itinerary being edited closes it, so
+        # there is nothing left to resume after saving or discarding
+        resume = !identical(input$itin_leave_request$itin_id, editing_id) ||
+          is.null(editing_id)
+      ))
+
+      shiny::showModal(shiny::modalDialog(
+        div(
+          class = "itin-unsaved-dialog",
+          sprintf(
+            tr("itin_unsaved_msg", lang()),
+            if (is.null(editing_id)) form$itin_id else editing_id
+          )
+        ),
+        title = tr("itin_unsaved_title", lang()),
+        easyClose = FALSE,
+        footer = tagList(
+          shiny::modalButton(tr("btn_keep_editing", lang())),
+          actionButton(
+            session$ns("itin_leave_discard"),
+            tr("btn_discard", lang())
+          ),
+          actionButton(
+            session$ns("itin_leave_save"),
+            tr("btn_save", lang()),
+            class = "btn-primary"
+          )
+        )
+      ))
+    })
+
+    observeEvent(input$itin_leave_save, {
+      pending <- req(itin_leave_pending())
+      itin_leave_pending(NULL)
+      shiny::removeModal()
+
+      if (saveItin(pending$form)) {
+        if (pending$resume) resumeItinAction()
+      } else {
+        # Make sure the form is visible so the user can fix it
+        routes_expanded_id(active_route_id())
+      }
+    })
+
+    observeEvent(input$itin_leave_discard, {
+      pending <- req(itin_leave_pending())
+      itin_leave_pending(NULL)
+      shiny::removeModal()
+
+      clearInputs()
+      if (pending$resume) resumeItinAction()
     })
 
     # Delete itinerary

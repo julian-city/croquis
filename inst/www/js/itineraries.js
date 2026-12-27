@@ -5,7 +5,9 @@ function viewItinFromList(itinId) {
 
 // Edit itinerary (pencil icon - loads for map editing)
 function editItinFromList(itinId) {
-  Shiny.setInputValue(routesNs + 'itin_list_edit_click', {id: itinId, ts: Math.random()}, {priority: 'event'});
+  guardItinDraft(function() {
+    Shiny.setInputValue(routesNs + 'itin_list_edit_click', {id: itinId, ts: Math.random()}, {priority: 'event'});
+  }, itinId);
 }
 
 // Delete itinerary (trash icon)
@@ -22,17 +24,30 @@ function copyItinFromList(itinId) {
 
 // Start adding a new itinerary under a route
 function startAddingItin(routeId) {
-  Shiny.setInputValue(routesNs + 'itin_list_add_click', {id: routeId, ts: Math.random()}, {priority: 'event'});
+  guardItinDraft(function() {
+    Shiny.setInputValue(routesNs + 'itin_list_add_click', {id: routeId, ts: Math.random()}, {priority: 'event'});
+  });
+}
+
+// Read the inline itinerary form. Returns null if it is not on the page
+// (e.g. the route was collapsed while its itinerary was being edited).
+function readItinForm() {
+  var itinId = document.getElementById('inline_itin_id');
+  var directionId = document.getElementById('inline_direction_id');
+  var headsign = document.getElementById('inline_trip_headsign');
+  if (!itinId || !directionId || !headsign) return null;
+  return {
+    itin_id: itinId.value,
+    direction_id: directionId.value,
+    trip_headsign: headsign.value
+  };
 }
 
 // Save itinerary details from inline form
 function saveItinFromForm() {
-  var data = {
-    itin_id: document.getElementById('inline_itin_id') ? document.getElementById('inline_itin_id').value : '',
-    direction_id: document.getElementById('inline_direction_id') ? document.getElementById('inline_direction_id').value : '0',
-    trip_headsign: document.getElementById('inline_trip_headsign') ? document.getElementById('inline_trip_headsign').value : '',
-    ts: Math.random()
-  };
+  var data = readItinForm();
+  if (!data) return;
+  data.ts = Math.random();
   Shiny.setInputValue(routesNs + 'itin_list_save_data', data, {priority: 'event'});
 }
 
@@ -54,3 +69,47 @@ Shiny.addCustomMessageHandler('updateInlineItinId', function(newId) {
 function cancelItinEdit() {
   Shiny.setInputValue(routesNs + 'itin_list_cancel_click', Math.random(), {priority: 'event'});
 }
+
+// == Unsaved changes guard ============================================
+//
+// Actions that would leave or erase the itinerary being edited go through
+// guardItinDraft(). The server checks for unsaved changes, shows the
+// Save / Discard / Keep editing dialog if there are any, and sends
+// 'resumeItinAction' once the action can go ahead.
+
+var pendingItinAction = null;
+var bypassItinTabGuard = false;
+
+// itinId: itinerary the action targets, if any
+function guardItinDraft(action, itinId) {
+  if (!window.croquis_editing_mode) {
+    action();
+    return;
+  }
+  pendingItinAction = action;
+  Shiny.setInputValue(
+    routesNs + 'itin_leave_request',
+    {form: readItinForm(), itin_id: itinId || null, ts: Math.random()},
+    {priority: 'event'}
+  );
+}
+
+Shiny.addCustomMessageHandler('resumeItinAction', function(_) {
+  var action = pendingItinAction;
+  pendingItinAction = null;
+  if (action) action();
+});
+
+// Hold tab changes away from the routes module while editing
+$(document).on('show.bs.tab', 'a[data-toggle="tab"]', function(e) {
+  if (bypassItinTabGuard || !window.croquis_editing_mode) return;
+  if ($(e.relatedTarget).attr('data-value') !== 'routes') return;
+
+  e.preventDefault();
+  var link = e.target;
+  guardItinDraft(function() {
+    bypassItinTabGuard = true;
+    $(link).tab('show');
+    bypassItinTabGuard = false;
+  });
+});

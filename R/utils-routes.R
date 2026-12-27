@@ -96,3 +96,48 @@ generateStopSequenceFromNodes <- function(nodes, itin_id) {
 
   stop_seq
 }
+
+# Check whether the itinerary being edited has unsaved changes
+#
+# @param nodes,points Current route nodes and points
+# @param form List with the current itin_id, direction_id and trip_headsign
+# @param baseline List with the nodes and points as they were when editing started
+# @param saved List with the saved itin_id, direction_id and trip_headsign,
+#   or NULL for a new itinerary
+itinDraftChanged <- function(nodes, points, form, baseline, saved = NULL) {
+  clean <- function(x) {
+    x <- trimws(as.character(x))
+    if (length(x) == 0 || is.na(x)) "" else x
+  }
+
+  # New itinerary: the ID and direction are pre-filled, so only what the user
+  # drew or typed counts
+  if (is.null(saved)) {
+    return(nrow(nodes) > 0 || clean(form$trip_headsign) != "")
+  }
+
+  fields <- c("itin_id", "direction_id", "trip_headsign")
+  form_changed <- any(vapply(
+    fields,
+    function(f) clean(form[[f]]) != clean(saved[[f]]),
+    logical(1)
+  ))
+
+  # Row names and column types can differ without the itinerary having changed
+  same <- function(a, b, cols) {
+    nrow(a) == nrow(b) &&
+      all(vapply(
+        cols,
+        function(col) isTRUE(all.equal(a[[col]], b[[col]], tolerance = 1e-12)),
+        logical(1)
+      ))
+  }
+
+  form_changed ||
+    !same(points, baseline$points, c("lng", "lat")) ||
+    !same(
+      nodes,
+      baseline$nodes,
+      c("lng", "lat", "is_stop", "stop_id", "speed_factor")
+    )
+}

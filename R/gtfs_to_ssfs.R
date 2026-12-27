@@ -124,7 +124,7 @@ gtfs_to_ssfs <- function(
       gtfs$trips |>
       filter(
         route_id %in% routes,
-        service_id %in% service_id,
+        service_id %in% route_service_id,
         trip_id %in% frequencies_trip_ids
       )
 
