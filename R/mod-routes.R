@@ -110,7 +110,6 @@ routesServer <- function(
   map_center,
   current_zoom,
   routing_server,
-  carto_key,
   lang
 ) {
   moduleServer(id, function(input, output, session) {
@@ -1569,7 +1568,7 @@ routesServer <- function(
     output$routes_map <- leaflet::renderLeaflet({
       center <- map_center()
       leaflet::leaflet(options = leaflet::leafletOptions(zoomControl = TRUE)) |>
-        addBaseMaps(carto_key = carto_key(), position = "bottomright") |>
+        addBaseMaps(position = "bottomright") |>
         leaflet::addMapPane("routes_pane", zIndex = 410) |>
         leaflet::addMapPane("highlight_pane", zIndex = 420) |>
         leaflet::addMapPane("stops_pane", zIndex = 430) |>

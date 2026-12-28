@@ -7,56 +7,84 @@ calculateMarkerSize <- function(zoom) {
   min(max(adjusted_size, 1), 15)
 }
 
+# JavaScript and CSS needed to draw OpenFreeMap's vector tiles in Leaflet
+#
+# MapLibre GL is pinned to 5.x: from version 6 on it is only distributed as an
+# ES module, which cannot be loaded as an HTML dependency.
+maplibreDependencies <- function() {
+  www <- system.file("www", package = "croquis")
+  list(
+    htmltools::htmlDependency(
+      name = "maplibre-gl",
+      version = "5.24.2",
+      src = c(file = file.path(www, "lib", "maplibre")),
+      script = "maplibre-gl.js",
+      stylesheet = "maplibre-gl.css",
+      all_files = FALSE
+    ),
+    htmltools::htmlDependency(
+      name = "maplibre-gl-leaflet",
+      version = "0.1.4",
+      src = c(file = file.path(www, "lib", "maplibre")),
+      script = "leaflet-maplibre-gl.js",
+      all_files = FALSE
+    ),
+    htmltools::htmlDependency(
+      name = "croquis-basemap",
+      version = unname(getNamespaceVersion("croquis")),
+      src = c(file = file.path(www, "js")),
+      script = "basemap.js",
+      all_files = FALSE
+    )
+  )
+}
+
 # Add standard base map tile layers to a leaflet map
 #
-# When a CARTO API key is provided, the Positron basemap is loaded from
-# CARTO's raster tile service with the key appended. When no key is
-# available, the free Esri World Gray Canvas basemap is used as a
-# visual fallback. It requires no API key and provides a similar light
-# gray aesthetic suitable as a background for transit data overlays.
-#
-# Free CARTO API keys (5 M tiles/month) can be requested at
-# https://carto.com/basemaps/apikey/
+# The Positron basemap comes from OpenFreeMap (https://openfreemap.org), which
+# is free and requires no API key. It is served as vector tiles, so it is drawn
+# by MapLibre GL through inst/www/js/basemap.js instead of leaflet::addTiles().
+# When the browser lacks WebGL or OpenFreeMap cannot be reached, the Esri World
+# Gray Canvas raster basemap, which has a similar light gray look, takes over.
 #
 # @param map A leaflet map object.
-# @param carto_key Character string. A CARTO basemap API key. When
-#   empty or NULL, falls back to Esri.WorldGrayCanvas.
 # @param position Character string. Position of the layers control
 #   widget on the map (default "topright").
 # @return The map object with basemap tiles and layer control added.
-addBaseMaps <- function(map, carto_key = "", position = "topright") {
-  use_carto <- !is.null(carto_key) && nzchar(carto_key)
-
-  if (use_carto) {
-    # ------ CARTO Positron with API key ------
-    positron_url <- paste0(
-      "https://{s}.basemaps.cartocdn.com/light_all/",
-      "{z}/{x}/{y}{r}.png",
-      "?key=",
-      carto_key
-    )
-    map <- map |>
-      leaflet::addTiles(
-        urlTemplate = positron_url,
-        attribution = paste0(
-          '&copy; <a href="https://www.openstreetmap.org/copyright">',
-          "OpenStreetMap</a>, ",
-          '&copy; <a href="https://carto.com/attributions">CARTO</a>'
-        ),
-        group = "Positron",
-        options = leaflet::tileOptions(subdomains = "abcd", maxZoom = 20)
-      )
-  } else {
-    # ------ Free fallback (no API key required) ------
-    map <- map |>
-      leaflet::addProviderTiles(
-        "Esri.WorldGrayCanvas",
-        group = "Positron",
-        options = leaflet::providerTileOptions(maxNativeZoom = 16, maxZoom = 18)
-      )
-  }
+addBaseMaps <- function(map, position = "topright") {
+  # Must load after Leaflet itself, hence attached to the map and not the UI
+  map$dependencies <- c(map$dependencies, maplibreDependencies())
 
   map |>
+    leaflet::invokeMethod(
+      data = NULL,
+      method = "addVectorBaseMap",
+      "https://tiles.openfreemap.org/styles/positron",
+      "positron",
+      "Positron",
+      list(
+        # Leaflet ignores maxZoom here unless minZoom is also set
+        minZoom = 0,
+        maxZoom = 20,
+        attribution = paste(
+          '<a href="https://openfreemap.org">OpenFreeMap</a>',
+          '&copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a>',
+          'Data from <a href="https://www.openstreetmap.org/copyright">',
+          "OpenStreetMap</a>"
+        )
+      ),
+      list(
+        url = paste0(
+          "https://server.arcgisonline.com/ArcGIS/rest/services/",
+          "Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+        ),
+        options = list(
+          maxNativeZoom = 16,
+          maxZoom = 18,
+          attribution = "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ"
+        )
+      )
+    ) |>
     leaflet::addProviderTiles("Esri.WorldImagery", group = "Satellite") |>
     leaflet::addProviderTiles("OpenStreetMap.HOT", group = "OSM") |>
     leaflet::addLayersControl(

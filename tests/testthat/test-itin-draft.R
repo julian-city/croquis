@@ -86,7 +86,6 @@ with_routes_module <- function(expr) {
       map_center = shiny::reactiveVal(list(lng = -73.6, lat = 45.5)),
       current_zoom = shiny::reactiveVal(12),
       routing_server = shiny::reactiveVal("OSRM"),
-      carto_key = shiny::reactiveVal(""),
       lang = shiny::reactiveVal("en")
     ),
     expr = {{ expr }}

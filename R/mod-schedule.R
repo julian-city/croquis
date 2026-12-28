@@ -136,7 +136,7 @@ scheduleUI <- function(id, lang = "en") {
   )
 }
 
-scheduleServer <- function(id, ssfs, map_center, carto_key, lang) {
+scheduleServer <- function(id, ssfs, map_center, lang) {
   moduleServer(id, function(input, output, session) {
     ns <- session$ns
 
@@ -350,7 +350,7 @@ scheduleServer <- function(id, ssfs, map_center, carto_key, lang) {
       leaflet::leaflet(
         options = leaflet::leafletOptions(zoomControl = TRUE)
       ) |>
-        addBaseMaps(carto_key = carto_key(), position = "bottomright") |>
+        addBaseMaps(position = "bottomright") |>
         leaflet::addMapPane("sched_routes_pane", zIndex = 410) |>
         leaflet::addMapPane("sched_highlight_pane", zIndex = 420) |>
         leaflet::addMapPane("sched_stops_pane", zIndex = 430) |>
