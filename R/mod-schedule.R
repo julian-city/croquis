@@ -997,21 +997,10 @@ scheduleServer <- function(id, ssfs, map_center, carto_key, lang) {
         return(do.call(tagList, rows))
       }
 
-      sorted_routes <- current_data$routes[
-        order(
-          current_data$routes$route_type,
-          current_data$routes$route_short_name
-        ),
-      ]
+      sorted_routes <- sort_routes(current_data$routes)
 
       for (r in seq_len(nrow(sorted_routes))) {
         route <- sorted_routes[r, ]
-
-        rcol <- if (!is.na(route$route_color) && nchar(route$route_color) > 0) {
-          paste0("#", route$route_color)
-        } else {
-          "#05AEEF"
-        }
 
         is_selected <- !is.null(selected_route) &&
           selected_route == route$route_id
@@ -1032,18 +1021,7 @@ scheduleServer <- function(id, ssfs, map_center, carto_key, lang) {
         rows[[length(rows) + 1]] <- div(
           class = row_class,
           onclick = sprintf("schedEditRoute('%s')", route$route_id),
-          div(
-            class = "route-color-badge",
-            style = paste0("background-color: ", rcol, ";")
-          ),
-          div(
-            class = "route-info",
-            div(
-              class = "route-info-display",
-              span(class = "route-short-name", route$route_short_name),
-              span(class = "route-long-name", route$route_long_name)
-            )
-          )
+          build_route_label(route)
         )
       }
 

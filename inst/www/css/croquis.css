@@ -129,8 +129,9 @@ body {
   max-width: 450px;
 }
 
-/* Keep notifications from covering the unsaved itinerary changes dialog */
-body:has(.itin-unsaved-dialog) #shiny-notification-panel {
+/* Keep notifications from covering the unsaved itinerary changes and route
+   import dialogs */
+body:has(.itin-unsaved-dialog, .route-import-dialog) #shiny-notification-panel {
   z-index: 1030; /* below the Bootstrap modal backdrop (1040) */
 }
 
@@ -444,6 +445,53 @@ body:has(.itin-unsaved-dialog) #shiny-notification-panel {
  
 .collapsible-section .well {
   margin-bottom: 10px;
+}
+
+/* Dialog to choose which routes of a GTFS to import */
+.route-import-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.route-import-list {
+  height: 45vh;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  margin-bottom: 10px;
+}
+
+/* !important: Shiny pulls the options up to make room for a group label */
+.route-import-list .form-group,
+.route-import-list .shiny-options-group,
+.route-import-list .checkbox {
+  margin: 0 !important;
+}
+
+.route-import-list .checkbox label {
+  display: flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.route-import-list .checkbox label:hover {
+  background-color: var(--hover-color);
+}
+
+.route-import-list .checkbox input {
+  position: static;
+  margin: 0 10px 0 0;
+  flex-shrink: 0;
+}
+
+.route-import-list .checkbox label > span {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
 }
 
 /* Stop List Panel Styles */

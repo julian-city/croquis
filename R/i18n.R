@@ -95,6 +95,16 @@ i18n_dict <- list(
     fr = "T\u00e9l\u00e9charger",
     es = "Descargar"
   ),
+  btn_select_all = c(
+    en = "Select all",
+    fr = "Tout s\u00e9lectionner",
+    es = "Seleccionar todo"
+  ),
+  btn_deselect_all = c(
+    en = "Deselect all",
+    fr = "Tout d\u00e9s\u00e9lectionner",
+    es = "Deseleccionar todo"
+  ),
   btn_complete = c(en = "Complete", fr = "Terminer", es = "Completar"),
   btn_generate = c(en = "Generate", fr = "G\u00e9n\u00e9rer", es = "Generar"),
   lbl_none = c(en = "None", fr = "Aucun", es = "Ninguno"),
@@ -135,24 +145,36 @@ i18n_dict <- list(
 
   # Descriptive text - Load a GTFS
   load_gtfs_desc = c(
-    en = "You can load an existing GTFS here.",
-    fr = "Chargez un GTFS existant ici.",
-    es = "Se puede cargar un GTFS existente aqu\u00ed."
+    en = "Load an existing GTFS. You will then choose which routes to import.",
+    fr = "Chargez un GTFS existant. Vous choisirez ensuite les lignes \u00e0 importer.",
+    es = "Cargue un GTFS existente. Luego elegir\u00e1 qu\u00e9 rutas importar."
   ),
   load_gtfs_size = c(
     en = "Larger files may take several minutes (maximum size: 100MB).",
     fr = "Les fichiers volumineux peuvent prendre plusieurs minutes (taille maximale\u00a0: 100\u00a0Mo).",
     es = "Los archivos grandes pueden tardar varios minutos (tama\u00f1o m\u00e1ximo: 100\u00a0MB)."
   ),
-  load_gtfs_note = c(
-    en = "Uploading a GTFS here will convert it to an editable format in Croquis",
-    fr = "Le t\u00e9l\u00e9versement d'un GTFS le convertira en un format modifiable dans Croquis",
-    es = "Al subir un GTFS, se convertir\u00e1 a un formato editable en Croquis"
+
+  # Dialog to choose the routes of a GTFS (rendered by the server; R-only)
+  gtfs_pick_title = c(
+    en = "Choose routes to import",
+    fr = "Choisir les lignes \u00e0 importer",
+    es = "Elegir las rutas que importar"
+  ),
+  gtfs_pick_filter_ph = c(
+    en = "Filter routes...",
+    fr = "Filtrer les lignes...",
+    es = "Filtrar rutas..."
+  ),
+  gtfs_pick_count = c(
+    en = "%d of %d routes selected",
+    fr = "%d lignes s\u00e9lectionn\u00e9es sur %d",
+    es = "%d de %d rutas seleccionadas"
   ),
   chk_load_feed_info = c(
-    en = "Import feed_info data from this GTFS, if available",
-    fr = "Importer les donn\u00e9es feed_info de ce GTFS, si disponible",
-    es = "Importar los datos feed_info de este GTFS, si disponible"
+    en = "Import feed_info data from this GTFS",
+    fr = "Importer les donn\u00e9es feed_info de ce GTFS",
+    es = "Importar los datos feed_info de este GTFS"
   ),
   chk_load_feed_info_note = c(
     en = "(if you are the original author of this GTFS and are maintaining it with Croquis)",
@@ -165,11 +187,6 @@ i18n_dict <- list(
     en = "To continue working on a previous croquis, upload your .rds file:",
     fr = "Pour continuer \u00e0 travailler sur un croquis pr\u00e9c\u00e9dent, t\u00e9l\u00e9versez votre fichier .rds\u00a0:",
     es = "Para continuar trabajando en un croquis anterior, suba su archivo .rds:"
-  ),
-  load_croquis_note = c(
-    en = "Upload a transit model .rds file previously created with Croquis",
-    fr = "T\u00e9l\u00e9versez un fichier .rds de mod\u00e8le de transport cr\u00e9\u00e9 pr\u00e9c\u00e9demment avec Croquis",
-    es = "Suba un archivo .rds de modelo de transporte creado previamente con Croquis"
   ),
 
   # Descriptive text - Sample networks
@@ -336,10 +353,21 @@ i18n_dict <- list(
     fr = "\u00ab\u00a0%s\u00a0\u00bb ne semble pas \u00eatre un GTFS valide. Fichiers requis manquants\u00a0: %s",
     es = "\"%s\" no parece ser un GTFS v\u00e1lido. Faltan archivos obligatorios: %s"
   ),
-  notif_load_sample_error = c(
-    en = "Error loading %s: %s",
-    fr = "Erreur lors du chargement de %s\u00a0: %s",
-    es = "Error al cargar %s: %s"
+
+  notif_gtfs_no_routes = c(
+    en = "\"%s\" has no routes that Croquis can import. The supported route_type values are 0 to 7, 11 and 12.",
+    fr = "\u00ab\u00a0%s\u00a0\u00bb ne contient aucune ligne que Croquis peut importer. Les valeurs de route_type prises en charge sont 0 \u00e0 7, 11 et 12.",
+    es = "\"%s\" no contiene rutas que Croquis pueda importar. Los valores de route_type admitidos son de 0 a 7, 11 y 12."
+  ),
+  notif_gtfs_no_service = c(
+    en = "The selected routes have no service in the week being imported. Choose other routes, or set another date in the settings tab.",
+    fr = "Les lignes s\u00e9lectionn\u00e9es n'ont pas de service durant la semaine import\u00e9e. Choisissez d'autres lignes, ou une autre date dans l'onglet des param\u00e8tres.",
+    es = "Las rutas seleccionadas no tienen servicio en la semana importada. Elija otras rutas, u otra fecha en la pesta\u00f1a de configuraci\u00f3n."
+  ),
+  notif_gtfs_routes_empty = c(
+    en = "These routes have no service in the week being imported and were loaded without itineraries: %s",
+    fr = "Ces lignes n'ont pas de service durant la semaine import\u00e9e et ont \u00e9t\u00e9 charg\u00e9es sans parcours types\u00a0: %s",
+    es = "Estas rutas no tienen servicio en la semana importada y se cargaron sin itinerarios: %s"
   ),
 
   # -- Agencies panel -----------------------------------------------

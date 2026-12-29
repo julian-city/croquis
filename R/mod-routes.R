@@ -368,12 +368,7 @@ routesServer <- function(
       # Route rows
       # We order the rows by route type (low to high) and then by short name to have a consistent order (e.g. bus routes grouped together and ordered by route number)
       if (nrow(current_data$routes) > 0) {
-        sorted_routes <- current_data$routes[
-          order(
-            current_data$routes$route_type,
-            current_data$routes$route_short_name
-          ),
-        ]
+        sorted_routes <- sort_routes(current_data$routes)
 
         for (i in 1:nrow(sorted_routes)) {
           route <- sorted_routes[i, ]

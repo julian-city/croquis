@@ -195,6 +195,32 @@ build_route_form <- function(agencies, route = NULL, lang = "en") {
   )
 }
 
+# Colour badge and names of a route, as shown in every list of routes
+build_route_label <- function(route) {
+  has_color <- !is.na(route$route_color) && nzchar(route$route_color)
+  color <- if (has_color) paste0("#", route$route_color) else "#05AEEF"
+
+  tagList(
+    div(
+      class = "route-color-badge",
+      style = paste0("background-color: ", color, ";")
+    ),
+    div(
+      class = "route-info",
+      div(
+        class = "route-info-display",
+        span(class = "route-short-name", route$route_short_name),
+        span(class = "route-long-name", route$route_long_name)
+      )
+    )
+  )
+}
+
+# Order in which routes are listed: by type, then by short name
+sort_routes <- function(routes) {
+  routes[order(routes$route_type, routes$route_short_name), ]
+}
+
 # Build a normal (non-editing) route row
 build_route_row <- function(route, is_expanded) {
   expand_icon <- if (is_expanded) {
@@ -214,18 +240,7 @@ build_route_row <- function(route, is_expanded) {
       ),
       expand_icon
     ),
-    div(
-      class = "route-color-badge",
-      style = paste0("background-color: #", route$route_color, ";")
-    ),
-    div(
-      class = "route-info",
-      div(
-        class = "route-info-display",
-        span(class = "route-short-name", route$route_short_name),
-        span(class = "route-long-name", route$route_long_name)
-      )
-    )
+    build_route_label(route)
   )
 }
 

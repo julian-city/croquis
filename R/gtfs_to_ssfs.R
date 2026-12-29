@@ -82,7 +82,7 @@ gtfs_to_ssfs <- function(
 
     #Identify routes that need to be removed due to invalid route type. Warn the user.
     routes_invalid_type <-
-      gtfs$routes |> filter(!route_type %in% c(0:7, 11:12))
+      gtfs$routes |> filter(!route_type %in% SSFS_ROUTE_TYPES)
 
     route_ids_invalid_type <- paste0(
       routes_invalid_type$route_id,
@@ -98,7 +98,7 @@ gtfs_to_ssfs <- function(
     }
 
     routes <- gtfs$routes |>
-      filter(route_type %in% c(0:7, 11:12)) |>
+      filter(route_type %in% SSFS_ROUTE_TYPES) |>
       pull(route_id)
 
     route_service_ids <-
@@ -124,7 +124,7 @@ gtfs_to_ssfs <- function(
       gtfs$trips |>
       filter(
         route_id %in% routes,
-        service_id %in% route_service_id,
+        service_id %in% route_service_ids,
         trip_id %in% frequencies_trip_ids
       )
 
@@ -331,6 +331,13 @@ gtfs_to_ssfs <- function(
       trip_id %in% stop_times_trip_ids
     )
 
+  if (nrow(trips) == 0) {
+    cli::cli_abort(
+      "None of the routes to convert have trips between {min_date} and {max_date}, the week used to build the SSFS.",
+      class = "croquis_no_service"
+    )
+  }
+
   #force add direction_id if it is absent from trips
 
   trips_colnames <- trips |> colnames()
@@ -474,139 +481,11 @@ gtfs_to_ssfs <- function(
   #conserving the term "route_info" to distinguish from routes, which is
   #a function argument including the route_ids to conserve
 
-  routes_colnames <- colnames(gtfs$routes)
+  route_info <- gtfs_route_info(gtfs, routes)
 
-  #if there is no agency_id in routes_colnames, then add one to the original table and assign
-  #the value to 1
-
-  # initialize variable that tracks if agency id needs to be changed to 1 in agency table
-  agency_id_1 <- FALSE
-
-  if (!"agency_id" %in% routes_colnames) {
-    gtfs$routes <-
-      gtfs$routes |>
-      mutate(agency_id = "1")
-
-    agency_id_1 <- TRUE
-  }
-
-  #if there is no route short name in colnames, then give route_short_name route_id
-  if (!"route_short_name" %in% routes_colnames) {
-    gtfs$routes <-
-      gtfs$routes |>
-      mutate(route_short_name = route_id)
-  }
-
-  #if there is no route long name in colnames, then give route_long_name route_short_name
-  #it is required that either route_short_name OR route_long_name be present, by GTFS standards
-  # in any case, this code will fix GTFS files where both are missing
-  if (!"route_long_name" %in% routes_colnames) {
-    gtfs$routes <-
-      gtfs$routes |>
-      mutate(route_long_name = route_short_name)
-  }
-
-  #if route color and route text color exist in the gtfs$routes,
-  #then pass those on to route info
-  if (
-    "route_color" %in%
-      routes_colnames &&
-      "route_text_color" %in% routes_colnames
-  ) {
-    route_info <-
-      gtfs$routes |>
-      filter(route_id %in% routes) |>
-      select(
-        route_id,
-        agency_id,
-        route_short_name,
-        route_long_name,
-        route_type,
-        route_color,
-        route_text_color
-      ) |>
-      mutate(route_type = as.integer(route_type)) |>
-      #sanitize route_color already supplied
-      mutate(route_color = stringr::str_remove_all(route_color, "^#")) |>
-      mutate(
-        route_color = if_else(
-          grepl("^[A-Za-z0-9]*$", route_color),
-          route_color,
-          ""
-        )
-      ) |>
-      mutate(
-        route_color = if_else(
-          nchar(route_color) %in% c(3L, 6L),
-          route_color,
-          ""
-        )
-      ) |>
-      mutate(
-        route_color = case_when(
-          #handle for when route color column exists but it's blank
-          # subways, metros and monorails, use darkest blue
-          route_color == "" & route_type %in% c(1, 12) ~ "2166AC",
-          # tramways, cable trams, and funiculars : use lighter blue
-          route_color == "" & route_type %in% c(0, 5, 7) ~ "4393C3",
-          # buses and trolleybuses, use lightest blue and black text
-          route_color == "" & route_type %in% c(3, 11) ~ "92C5DE",
-          # inter city rail, use dark grey
-          route_color == "" & route_type == 2 ~ "5E5E5E",
-          # ferries, use darker orange (contrasts with blue of water !)
-          route_color == "" & route_type == 4 ~ "D6604D",
-          # gondolas / metrocable, use green
-          route_color == "" & route_type == 6 ~ "2B5D2C",
-          #else, identify as bus
-          TRUE ~ route_color
-        ),
-        route_text_color = case_when(
-          #use black text for buses, otherwise white
-          route_text_color == "" & route_type %in% c(3, 11) ~ "000000",
-          route_text_color == "" & !route_type %in% c(3, 11) ~ "F7F7F7",
-          TRUE ~ route_text_color
-        )
-      )
-
-    #else, choose route_color and route_text_color based on route_type
-  } else {
-    route_info <-
-      gtfs$routes |>
-      filter(route_id %in% routes) |>
-      mutate(route_type = as.integer(route_type)) |> #just in case
-      mutate(
-        route_color = case_when(
-          # subways, metros and monorails, use darkest blue
-          route_type %in% c(1, 12) ~ "2166AC",
-          # tramways, cable trams, and funiculars : use lighter blue
-          route_type %in% c(0, 5, 7) ~ "4393C3",
-          # buses and trolleybuses, use lightest blue and black text
-          route_type %in% c(3, 11) ~ "92C5DE",
-          # inter city rail, use dark grey
-          route_type == 2 ~ "5E5E5E",
-          # ferries, use darker orange (contrasts with blue of water !)
-          route_type == 4 ~ "D6604D",
-          # gondolas / metrocable, use green
-          route_type == 6 ~ "2B5D2C",
-          #else, identify as bus
-          TRUE ~ "92C5DE"
-        ),
-        route_text_color = case_when(
-          #use black text for buses, otherwise white
-          route_type %in% c(3, 11) ~ "000000",
-          TRUE ~ "F7F7F7"
-        )
-      ) |>
-      select(
-        route_id,
-        agency_id,
-        route_short_name,
-        route_long_name,
-        route_type,
-        route_color,
-        route_text_color
-      )
-  }
+  # Without agency_id in the routes table, gtfs_route_info() assigns "1" to all
+  # routes, and the agency table below has to match
+  agency_id_1 <- !"agency_id" %in% colnames(gtfs$routes)
 
   # AGENCY
 
@@ -1271,4 +1150,145 @@ gtfs_to_ssfs <- function(
   )
 
   ssfs
+}
+
+# route_type values supported in an SSFS
+SSFS_ROUTE_TYPES <- c(0:7, 11:12)
+
+# Build the SSFS routes table from a GTFS: fill in missing columns, and choose
+# colours by route type where the GTFS has none. Only needs gtfs$routes, so the
+# app can list the routes of a GTFS before reading the rest of it.
+#
+# @param gtfs A gtfs object with a routes table
+# @param routes Character vector of the route_ids to keep
+gtfs_route_info <- function(gtfs, routes = gtfs$routes$route_id) {
+  routes_colnames <- colnames(gtfs$routes)
+
+  #if there is no agency_id in routes_colnames, then add one to the original table and assign
+  #the value to 1
+  if (!"agency_id" %in% routes_colnames) {
+    gtfs$routes <-
+      gtfs$routes |>
+      mutate(agency_id = "1")
+  }
+
+  #if there is no route short name in colnames, then give route_short_name route_id
+  if (!"route_short_name" %in% routes_colnames) {
+    gtfs$routes <-
+      gtfs$routes |>
+      mutate(route_short_name = route_id)
+  }
+
+  #if there is no route long name in colnames, then give route_long_name route_short_name
+  #it is required that either route_short_name OR route_long_name be present, by GTFS standards
+  # in any case, this code will fix GTFS files where both are missing
+  if (!"route_long_name" %in% routes_colnames) {
+    gtfs$routes <-
+      gtfs$routes |>
+      mutate(route_long_name = route_short_name)
+  }
+
+  #if route color and route text color exist in the gtfs$routes,
+  #then pass those on to route info
+  if (
+    "route_color" %in%
+      routes_colnames &&
+      "route_text_color" %in% routes_colnames
+  ) {
+    route_info <-
+      gtfs$routes |>
+      filter(route_id %in% routes) |>
+      select(
+        route_id,
+        agency_id,
+        route_short_name,
+        route_long_name,
+        route_type,
+        route_color,
+        route_text_color
+      ) |>
+      mutate(route_type = as.integer(route_type)) |>
+      #sanitize route_color already supplied
+      mutate(route_color = stringr::str_remove_all(route_color, "^#")) |>
+      mutate(
+        route_color = if_else(
+          grepl("^[A-Za-z0-9]*$", route_color),
+          route_color,
+          ""
+        )
+      ) |>
+      mutate(
+        route_color = if_else(
+          nchar(route_color) %in% c(3L, 6L),
+          route_color,
+          ""
+        )
+      ) |>
+      mutate(
+        route_color = case_when(
+          #handle for when route color column exists but it's blank
+          # subways, metros and monorails, use darkest blue
+          route_color == "" & route_type %in% c(1, 12) ~ "2166AC",
+          # tramways, cable trams, and funiculars : use lighter blue
+          route_color == "" & route_type %in% c(0, 5, 7) ~ "4393C3",
+          # buses and trolleybuses, use lightest blue and black text
+          route_color == "" & route_type %in% c(3, 11) ~ "92C5DE",
+          # inter city rail, use dark grey
+          route_color == "" & route_type == 2 ~ "5E5E5E",
+          # ferries, use darker orange (contrasts with blue of water !)
+          route_color == "" & route_type == 4 ~ "D6604D",
+          # gondolas / metrocable, use green
+          route_color == "" & route_type == 6 ~ "2B5D2C",
+          #else, identify as bus
+          TRUE ~ route_color
+        ),
+        route_text_color = case_when(
+          #use black text for buses, otherwise white
+          route_text_color == "" & route_type %in% c(3, 11) ~ "000000",
+          route_text_color == "" & !route_type %in% c(3, 11) ~ "F7F7F7",
+          TRUE ~ route_text_color
+        )
+      )
+
+    #else, choose route_color and route_text_color based on route_type
+  } else {
+    route_info <-
+      gtfs$routes |>
+      filter(route_id %in% routes) |>
+      mutate(route_type = as.integer(route_type)) |> #just in case
+      mutate(
+        route_color = case_when(
+          # subways, metros and monorails, use darkest blue
+          route_type %in% c(1, 12) ~ "2166AC",
+          # tramways, cable trams, and funiculars : use lighter blue
+          route_type %in% c(0, 5, 7) ~ "4393C3",
+          # buses and trolleybuses, use lightest blue and black text
+          route_type %in% c(3, 11) ~ "92C5DE",
+          # inter city rail, use dark grey
+          route_type == 2 ~ "5E5E5E",
+          # ferries, use darker orange (contrasts with blue of water !)
+          route_type == 4 ~ "D6604D",
+          # gondolas / metrocable, use green
+          route_type == 6 ~ "2B5D2C",
+          #else, identify as bus
+          TRUE ~ "92C5DE"
+        ),
+        route_text_color = case_when(
+          #use black text for buses, otherwise white
+          route_type %in% c(3, 11) ~ "000000",
+          TRUE ~ "F7F7F7"
+        )
+      ) |>
+      select(
+        route_id,
+        agency_id,
+        route_short_name,
+        route_long_name,
+        route_type,
+        route_color,
+        route_text_color
+      )
+  }
+
+  route_info
 }

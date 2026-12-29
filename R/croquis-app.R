@@ -39,22 +39,7 @@ croquis <- function(ssfs = NULL, lang = "en") {
   #convert typical format ssfs into format ready to immediately assign to the ReactiveVal
 
   if (!is.null(input_ssfs)) {
-    # Join stop_name into stop_seq (the app expects this column)
-    stop_id_to_stopname <-
-      input_ssfs$stops |> as.data.frame() |> select(stop_id, stop_name)
-
-    input_ssfs$stop_seq <-
-      input_ssfs$stop_seq |>
-      left_join(stop_id_to_stopname, by = "stop_id")
-
-    # Ensure CRS 4326 for spatial tables
-    input_ssfs$itin <-
-      input_ssfs$itin |>
-      st_transform(4326)
-
-    input_ssfs$stops <-
-      input_ssfs$stops |>
-      st_transform(4326)
+    input_ssfs <- prepare_ssfs_for_app(input_ssfs)
   }
 
   # Detect number of cores for parallel processing (used in conversion functions between gtfs and ssfs)
@@ -85,6 +70,7 @@ croquis <- function(ssfs = NULL, lang = "en") {
       tags$script(src = "www/js/theme.js"),
       tags$script(src = "www/js/loading.js"),
       tags$script(src = "www/js/agency.js"),
+      tags$script(src = "www/js/load-network.js"),
       tags$script(src = "www/js/stops.js"),
       tags$script(src = "www/js/routes.js"),
       tags$script(src = "www/js/itineraries.js"),
@@ -193,161 +179,11 @@ croquis <- function(ssfs = NULL, lang = "en") {
             )
           ),
 
-          # -- Load Network (collapsible, collapsed by default) --
-          div(
-            id = "load-network-panel",
-            class = "collapsible-section collapsed",
-            div(
-              class = "collapsible-section-header",
-              onclick = "togglePanel('load-network-panel')",
-              h4(span(
-                tr("load_network", lang_init),
-                `data-i18n` = "load_network"
-              )),
-              tags$button(
-                class = "floating-panel-toggle",
-                htmltools::HTML("+")
-              )
-            ),
-            div(
-              class = "floating-panel-content",
-              # Top row: GTFS + Croquis side by side
-              fluidRow(
-                column(
-                  6,
-                  wellPanel(
-                    h4(span(
-                      tr("load_gtfs", lang_init),
-                      `data-i18n` = "load_gtfs"
-                    )),
-                    p(
-                      span(
-                        tr("load_gtfs_desc", lang_init),
-                        `data-i18n` = "load_gtfs_desc"
-                      ),
-                      tags$br(),
-                      tags$small(
-                        span(
-                          tr("load_gtfs_size", lang_init),
-                          `data-i18n` = "load_gtfs_size"
-                        )
-                      )
-                    ),
-                    i18n_placeholder(
-                      fileInput(
-                        "load_gtfs",
-                        "",
-                        multiple = FALSE,
-                        accept = ".zip",
-                        buttonLabel = span(
-                          tr("btn_browse", lang_init),
-                          `data-i18n` = "btn_browse"
-                        ),
-                        placeholder = tr("file_placeholder", lang_init)
-                      ),
-                      "file_placeholder"
-                    ),
-                    checkboxInput(
-                      "load_gtfs_feed_info",
-                      label = tagList(
-                        span(
-                          tr("chk_load_feed_info", lang_init),
-                          `data-i18n` = "chk_load_feed_info"
-                        ),
-                        " ",
-                        tags$small(
-                          class = "text-muted",
-                          span(
-                            tr("chk_load_feed_info_note", lang_init),
-                            `data-i18n` = "chk_load_feed_info_note"
-                          )
-                        )
-                      ),
-                      value = FALSE
-                    ),
-                    tags$small(
-                      span(
-                        tr("load_gtfs_note", lang_init),
-                        `data-i18n` = "load_gtfs_note"
-                      )
-                    )
-                  )
-                ),
-                column(
-                  6,
-                  wellPanel(
-                    h4(span(
-                      tr("load_croquis", lang_init),
-                      `data-i18n` = "load_croquis"
-                    )),
-                    p(
-                      span(
-                        tr("load_croquis_desc", lang_init),
-                        `data-i18n` = "load_croquis_desc"
-                      )
-                    ),
-                    i18n_placeholder(
-                      fileInput(
-                        "load_ssfs",
-                        "",
-                        multiple = FALSE,
-                        accept = ".rds",
-                        buttonLabel = span(
-                          tr("btn_browse", lang_init),
-                          `data-i18n` = "btn_browse"
-                        ),
-                        placeholder = tr("file_placeholder", lang_init)
-                      ),
-                      "file_placeholder"
-                    ),
-                    tags$small(
-                      span(
-                        tr("load_croquis_note", lang_init),
-                        `data-i18n` = "load_croquis_note"
-                      )
-                    )
-                  )
-                )
-              ),
-              # Bottom row: Sample networks
-              wellPanel(
-                h4(span(
-                  tr("load_sample", lang_init),
-                  `data-i18n` = "load_sample"
-                )),
-                p(
-                  span(
-                    tr("load_sample_desc", lang_init),
-                    `data-i18n` = "load_sample_desc"
-                  )
-                ),
-                actionButton(
-                  "load_yellowline_ssfs",
-                  "STM Ligne Jaune",
-                  class = "btn-success"
-                ),
-                actionButton(
-                  "load_metro_ssfs",
-                  "STM Metro",
-                  class = "btn-success"
-                ),
-                actionButton(
-                  "load_mileend_ssfs",
-                  "STM Mile-End bus",
-                  class = "btn-success"
-                ),
-                actionButton(
-                  "load_ttcsubway_ssfs",
-                  "TTC Subway",
-                  class = "btn-success"
-                ),
-                actionButton(
-                  "load_translink_ssfs",
-                  "TransLink Vancouver",
-                  class = "btn-success"
-                )
-              )
-            )
+          # -- Load Network (collapsible, open when starting without a network) --
+          loadNetworkUI(
+            "load",
+            lang = lang_init,
+            collapsed = !is.null(input_ssfs)
           ),
 
           # -- Project Location + Map --
@@ -1067,415 +903,35 @@ croquis <- function(ssfs = NULL, lang = "en") {
     #
     #   #   #
 
-    # Handle ssfs file upload
-    observeEvent(input$load_ssfs, {
-      req(input$load_ssfs)
-      tryCatch(
-        {
-          loaded_ssfs <- readRDS(input$load_ssfs$datapath)
-
-          validate_ssfs(loaded_ssfs, verbose = FALSE)
-
-          stop_id_to_stopname <-
-            loaded_ssfs$stops |> as.data.frame() |> select(stop_id, stop_name)
-
-          loaded_ssfs$stop_seq <-
-            loaded_ssfs$stop_seq |>
-            left_join(stop_id_to_stopname, by = "stop_id")
-
-          loaded_ssfs$itin <-
-            loaded_ssfs$itin |>
-            st_transform(4326)
-
-          loaded_ssfs$stops <-
-            loaded_ssfs$stops |>
-            st_transform(4326)
-
-          ssfs(loaded_ssfs)
-
-          #update center
-
-          bbox <- st_bbox(loaded_ssfs$stops)
-
-          # Calculate center point
-          center <- list(
-            lng = (bbox[["xmin"]] + bbox[["xmax"]]) / 2,
-            lat = (bbox[["ymin"]] + bbox[["ymax"]]) / 2
-          )
-
-          map_center(center)
-
-          showNotification(
-            tr("notif_project_loaded", lang()),
-            type = "message"
-          )
-        },
-        error = function(e) {
-          showNotification(
-            sprintf(tr("notif_load_file_error", lang()), e$message),
-            type = "error"
-          )
+    loadNetworkServer(
+      "load",
+      ssfs,
+      map_center,
+      routing_server = reactive(input$settings_routing_server),
+      gtfs_workers = reactive(input$settings_gtfs_workers),
+      gtfs_max_date = reactive(
+        if (isTRUE(input$settings_gtfs_max_date_enable)) {
+          input$settings_gtfs_max_date
         }
-      )
-    })
-
-    # Handle gtfs file upload
-    observeEvent(input$load_gtfs, {
-      req(input$load_gtfs)
-
-      # Validate the upload before handing it to gtfstools. The fileInput's
-      # `accept = ".zip"` is only a hint to the browser's file picker, so
-      # users can still select any file type.
-      notify_invalid <- function(key, ...) {
-        showNotification(
-          sprintf(tr(key, lang()), ...),
-          type = "error",
-          duration = 10
+      ),
+      # Update the Feed info inputs from the feed_info table of a GTFS. Only
+      # publisher name, publisher URL and contact email are taken, and only
+      # when non-empty; other inputs keep their current value.
+      on_feed_info = function(feed_info) {
+        fi_fields <- c(
+          feed_publisher_name = "fi_feed_publisher_name",
+          feed_publisher_url = "fi_feed_publisher_url",
+          feed_contact_email = "fi_feed_contact_email"
         )
-      }
-
-      # 1. Must have a .zip extension
-      if (tolower(tools::file_ext(input$load_gtfs$name)) != "zip") {
-        notify_invalid("notif_gtfs_not_zip", input$load_gtfs$name)
-        return()
-      }
-
-      # 2. Must be a readable zip archive
-      zip_contents <- tryCatch(
-        utils::unzip(input$load_gtfs$datapath, list = TRUE)$Name,
-        error = function(e) NULL,
-        warning = function(w) NULL
-      )
-      if (is.null(zip_contents)) {
-        notify_invalid("notif_gtfs_bad_zip", input$load_gtfs$name)
-        return()
-      }
-
-      # 3. Must contain the required GTFS tables at the root of the archive
-      required_gtfs_files <- c(
-        "agency.txt",
-        "routes.txt",
-        "stops.txt",
-        "stop_times.txt",
-        "trips.txt"
-      )
-      missing_gtfs_files <- setdiff(required_gtfs_files, zip_contents)
-      if (length(missing_gtfs_files) > 0) {
-        notify_invalid(
-          "notif_gtfs_missing_files",
-          input$load_gtfs$name,
-          paste(missing_gtfs_files, collapse = ", ")
-        )
-        return()
-      }
-
-      tryCatch(
-        {
-          loaded_gtfs <- gtfstools::read_gtfs(input$load_gtfs$datapath)
-
-          # Update the Feed info inputs (Home tab) from the loaded GTFS's
-          # feed_info table, if it has one. Only publisher name, publisher
-          # URL and contact email are taken, and only when non-empty;
-          # other inputs keep their current value.
-          fi <- loaded_gtfs$feed_info
-          if (
-            isTRUE(input$load_gtfs_feed_info) &&
-              is.data.frame(fi) &&
-              nrow(fi) > 0
-          ) {
-            fi_fields <- c(
-              feed_publisher_name = "fi_feed_publisher_name",
-              feed_publisher_url = "fi_feed_publisher_url",
-              feed_contact_email = "fi_feed_contact_email"
-            )
-            for (field in intersect(names(fi_fields), names(fi))) {
-              value <- trimws(as.character(fi[[field]][1]))
-              if (!is.na(value) && nzchar(value)) {
-                updateTextInput(session, fi_fields[[field]], value = value)
-              }
-            }
+        for (field in intersect(names(fi_fields), names(feed_info))) {
+          value <- trimws(as.character(feed_info[[field]]))
+          if (!is.na(value) && nzchar(value)) {
+            updateTextInput(session, fi_fields[[field]], value = value)
           }
-
-          gtfs_max_date <- if (isTRUE(input$settings_gtfs_max_date_enable)) {
-            input$settings_gtfs_max_date
-          } else {
-            NULL
-          }
-
-          loaded_ssfs <- croquis::gtfs_to_ssfs(
-            loaded_gtfs,
-            max_date = gtfs_max_date,
-            routing_server = input$settings_routing_server,
-            workers = input$settings_gtfs_workers
-          )
-
-          stop_id_to_stopname <-
-            loaded_ssfs$stops |> as.data.frame() |> select(stop_id, stop_name)
-
-          loaded_ssfs$stop_seq <-
-            loaded_ssfs$stop_seq |>
-            left_join(stop_id_to_stopname, by = "stop_id")
-
-          loaded_ssfs$itin <-
-            loaded_ssfs$itin |>
-            st_transform(4326)
-
-          loaded_ssfs$stops <-
-            loaded_ssfs$stops |>
-            st_transform(4326)
-
-          ssfs(loaded_ssfs)
-
-          #update center
-
-          bbox <- st_bbox(loaded_ssfs$stops)
-
-          # Calculate center point
-          center <- list(
-            lng = (bbox[["xmin"]] + bbox[["xmax"]]) / 2,
-            lat = (bbox[["ymin"]] + bbox[["ymax"]]) / 2
-          )
-
-          map_center(center)
-
-          showNotification(tr("notif_gtfs_loaded", lang()), type = "message")
-        },
-        error = function(e) {
-          showNotification(
-            sprintf(tr("notif_load_file_error", lang()), e$message),
-            type = "error"
-          )
         }
-      )
-    })
-
-    #handle load_ligne_jaune_ssfs
-    #NOTE all sample network observe handlers
-    # are a bit superflous now that the networks are internal objects
-    #not necessary to use tryCatch
-    observeEvent(input$load_yellowline_ssfs, {
-      tryCatch(
-        {
-          loaded_ssfs <- croquis::ligne_jaune
-
-          stop_id_to_stopname <-
-            loaded_ssfs$stops |> as.data.frame() |> select(stop_id, stop_name)
-
-          loaded_ssfs$stop_seq <-
-            loaded_ssfs$stop_seq |>
-            left_join(stop_id_to_stopname, by = "stop_id")
-
-          loaded_ssfs$itin <-
-            loaded_ssfs$itin |>
-            st_transform(4326)
-
-          loaded_ssfs$stops <-
-            loaded_ssfs$stops |>
-            st_transform(4326)
-
-          ssfs(loaded_ssfs)
-
-          map_center(list(lng = -73.567, lat = 45.5017))
-
-          showNotification(
-            sprintf(tr("notif_sample_loaded", lang()), "STM Ligne Jaune"),
-            type = "message"
-          )
-        },
-        error = function(e) {
-          showNotification(
-            sprintf(
-              tr("notif_load_sample_error", lang()),
-              "STM Ligne Jaune",
-              e$message
-            ),
-            type = "error"
-          )
-        }
-      )
-    })
-
-    #handle load_metro_ssfs
-    observeEvent(input$load_metro_ssfs, {
-      tryCatch(
-        {
-          loaded_ssfs <- croquis::stm_metro
-
-          stop_id_to_stopname <-
-            loaded_ssfs$stops |> as.data.frame() |> select(stop_id, stop_name)
-
-          loaded_ssfs$stop_seq <-
-            loaded_ssfs$stop_seq |>
-            left_join(stop_id_to_stopname, by = "stop_id")
-
-          loaded_ssfs$itin <-
-            loaded_ssfs$itin |>
-            st_transform(4326)
-
-          loaded_ssfs$stops <-
-            loaded_ssfs$stops |>
-            st_transform(4326)
-
-          ssfs(loaded_ssfs)
-
-          map_center(list(lng = -73.567, lat = 45.5017))
-
-          showNotification(
-            sprintf(tr("notif_sample_loaded", lang()), "STM Metro"),
-            type = "message"
-          )
-        },
-        error = function(e) {
-          showNotification(
-            sprintf(
-              tr("notif_load_sample_error", lang()),
-              "STM Metro",
-              e$message
-            ),
-            type = "error"
-          )
-        }
-      )
-    })
-
-    #handle load_mileend_ssfs
-    observeEvent(input$load_mileend_ssfs, {
-      tryCatch(
-        {
-          loaded_ssfs <- croquis::mileend
-
-          stop_id_to_stopname <-
-            loaded_ssfs$stops |> as.data.frame() |> select(stop_id, stop_name)
-
-          loaded_ssfs$stop_seq <-
-            loaded_ssfs$stop_seq |>
-            left_join(stop_id_to_stopname, by = "stop_id")
-
-          loaded_ssfs$itin <-
-            loaded_ssfs$itin |>
-            st_transform(4326)
-
-          loaded_ssfs$stops <-
-            loaded_ssfs$stops |>
-            st_transform(4326)
-
-          ssfs(loaded_ssfs)
-
-          map_center(list(lng = -73.567, lat = 45.5017))
-
-          showNotification(
-            sprintf(tr("notif_sample_loaded", lang()), "STM Mile-End"),
-            type = "message"
-          )
-        },
-        error = function(e) {
-          showNotification(
-            sprintf(
-              tr("notif_load_sample_error", lang()),
-              "STM Mile-End",
-              e$message
-            ),
-            type = "error"
-          )
-        }
-      )
-    })
-
-    #handle load_ttcsubway_ssfs
-    observeEvent(input$load_ttcsubway_ssfs, {
-      tryCatch(
-        {
-          loaded_ssfs <- croquis::ttc_subway
-
-          stop_id_to_stopname <-
-            loaded_ssfs$stops |> as.data.frame() |> select(stop_id, stop_name)
-
-          loaded_ssfs$stop_seq <-
-            loaded_ssfs$stop_seq |>
-            left_join(stop_id_to_stopname, by = "stop_id")
-
-          loaded_ssfs$itin <-
-            loaded_ssfs$itin |>
-            st_transform(4326)
-
-          loaded_ssfs$stops <-
-            loaded_ssfs$stops |>
-            st_transform(4326)
-
-          ssfs(loaded_ssfs)
-
-          bbox <- st_bbox(loaded_ssfs$stops)
-          center <- list(
-            lng = (bbox[["xmin"]] + bbox[["xmax"]]) / 2,
-            lat = (bbox[["ymin"]] + bbox[["ymax"]]) / 2
-          )
-          map_center(center)
-
-          showNotification(
-            sprintf(tr("notif_sample_loaded", lang()), "TTC Subway"),
-            type = "message"
-          )
-        },
-        error = function(e) {
-          showNotification(
-            sprintf(
-              tr("notif_load_sample_error", lang()),
-              "TTC Subway",
-              e$message
-            ),
-            type = "error"
-          )
-        }
-      )
-    })
-
-    #handle load_translink_ssfs
-    observeEvent(input$load_translink_ssfs, {
-      tryCatch(
-        {
-          loaded_ssfs <- croquis::translink
-
-          stop_id_to_stopname <-
-            loaded_ssfs$stops |> as.data.frame() |> select(stop_id, stop_name)
-
-          loaded_ssfs$stop_seq <-
-            loaded_ssfs$stop_seq |>
-            left_join(stop_id_to_stopname, by = "stop_id")
-
-          loaded_ssfs$itin <-
-            loaded_ssfs$itin |>
-            st_transform(4326)
-
-          loaded_ssfs$stops <-
-            loaded_ssfs$stops |>
-            st_transform(4326)
-
-          ssfs(loaded_ssfs)
-
-          bbox <- st_bbox(loaded_ssfs$stops)
-          center <- list(
-            lng = (bbox[["xmin"]] + bbox[["xmax"]]) / 2,
-            lat = (bbox[["ymin"]] + bbox[["ymax"]]) / 2
-          )
-          map_center(center)
-
-          showNotification(
-            sprintf(tr("notif_sample_loaded", lang()), "TransLink Vancouver"),
-            type = "message"
-          )
-        },
-        error = function(e) {
-          showNotification(
-            sprintf(
-              tr("notif_load_sample_error", lang()),
-              "TransLink Vancouver",
-              e$message
-            ),
-            type = "error"
-          )
-        }
-      )
-    })
+      },
+      lang = lang
+    )
 
     # City search autocomplete
     observeEvent(input$city_search, {
