@@ -384,13 +384,16 @@ function as follows:</p>
 </h2>
 <p>Using the Croquis Shiny app, you can upload any GTFS on the home page
 (in <code>Load Network</code>) in order to edit routes and schedules and
-export a new GTFS. Uploading a GTFS into the app will convert the GTFS
-to an SSFS, using <code><a href="../reference/gtfs_to_ssfs.html">gtfs_to_ssfs()</a></code>. The SSFS retains many
-critical details of the original GTFS, including how service levels vary
-throughout the day and how speed varies across route segments and time
-of day. It is important to be aware that other details, for example
-specific stop times and non-mandatory GTFS tables including fares, will
-be lost in the conversion.</p>
+export a new GTFS. Once you have chosen a file, the app lists the routes
+of the GTFS so that you can select the ones to import. Importing only
+the routes you need is much faster for large networks. Uploading a GTFS
+into the app will convert the GTFS to an SSFS, using
+<code><a href="../reference/gtfs_to_ssfs.html">gtfs_to_ssfs()</a></code>. The SSFS retains many critical details of
+the original GTFS, including how service levels vary throughout the day
+and how speed varies across route segments and time of day. It is
+important to be aware that other details, for example specific stop
+times and non-mandatory GTFS tables including fares, will be lost in the
+conversion.</p>
 <p>This section demonstrates how to modify an existing network and
 export a scenario GTFS in the Croquis Shiny app with an example based on
 the Metro D Line extension in Los Angeles, planned for 2027. You can
@@ -401,13 +404,14 @@ Croquis functions within the console.</p>
 <h3 id="in-the-croquis-shiny-app">In the Croquis Shiny app<a class="anchor" aria-label="anchor" href="#in-the-croquis-shiny-app"></a>
 </h3>
 <p>Run the app with <code><a href="../reference/croquis.html">croquis()</a></code> and upload the LA metro GTFS
-in the <code>Load Network</code> panel of the Home module. There are 4
-new stations of the Metro D Line in the planned extension: Beverly Dr,
-Century City, Westwood / UCLA and Westwood / VA Hospital. Our first step
-is to add them. Navigate to the Stops module. You will see that all the
-stations of the LA metro rail network are already loaded. Add the four
-new stations in the same way we would add stops if we were building the
-network from scratch (see the previous section).</p>
+in the <code>Load Network</code> panel of the Home module, keeping all
+routes selected. There are 4 new stations of the Metro D Line in the
+planned extension: Beverly Dr, Century City, Westwood / UCLA and
+Westwood / VA Hospital. Our first step is to add them. Navigate to the
+Stops module. You will see that all the stations of the LA metro rail
+network are already loaded. Add the four new stations in the same way we
+would add stops if we were building the network from scratch (see the
+previous section).</p>
 <p>The only other thing we need to do is extend the route itineraries
 for Metro Line D to Westwood / VA Hospital. For the variant that starts
 at Union Station and ends at Wilshire / La Cienaga, this is

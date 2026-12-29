@@ -345,8 +345,10 @@ gtfstools::write_gtfs(gtfs_tif,"gtfs_tif.zip")
 
 Using the Croquis Shiny app, you can upload any GTFS on the home page
 (in `Load Network`) in order to edit routes and schedules and export a
-new GTFS. Uploading a GTFS into the app will convert the GTFS to an
-SSFS, using
+new GTFS. Once you have chosen a file, the app lists the routes of the
+GTFS so that you can select the ones to import. Importing only the
+routes you need is much faster for large networks. Uploading a GTFS into
+the app will convert the GTFS to an SSFS, using
 [`gtfs_to_ssfs()`](https://croquis.comotive.net/reference/gtfs_to_ssfs.md).
 The SSFS retains many critical details of the original GTFS, including
 how service levels vary throughout the day and how speed varies across
@@ -367,13 +369,14 @@ Croquis functions within the console.
 
 Run the app with
 [`croquis()`](https://croquis.comotive.net/reference/croquis.md) and
-upload the LA metro GTFS in the `Load Network` panel of the Home module.
-There are 4 new stations of the Metro D Line in the planned extension:
-Beverly Dr, Century City, Westwood / UCLA and Westwood / VA Hospital.
-Our first step is to add them. Navigate to the Stops module. You will
-see that all the stations of the LA metro rail network are already
-loaded. Add the four new stations in the same way we would add stops if
-we were building the network from scratch (see the previous section).
+upload the LA metro GTFS in the `Load Network` panel of the Home module,
+keeping all routes selected. There are 4 new stations of the Metro D
+Line in the planned extension: Beverly Dr, Century City, Westwood / UCLA
+and Westwood / VA Hospital. Our first step is to add them. Navigate to
+the Stops module. You will see that all the stations of the LA metro
+rail network are already loaded. Add the four new stations in the same
+way we would add stops if we were building the network from scratch (see
+the previous section).
 
 The only other thing we need to do is extend the route itineraries for
 Metro Line D to Westwood / VA Hospital. For the variant that starts at
