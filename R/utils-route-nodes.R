@@ -265,3 +265,133 @@ elasticMoveNode <- function(nodes, points, node_idx, new_lng, new_lat) {
 
   list(nodes = nodes, points = points)
 }
+
+#' Extend a route from its start or its end
+#'
+#' Adds one node (waypoint or stop) at either end of the route and draws the
+#' segment that connects it to the tip of the line, following `drawing_mode`.
+#' At the start, the segment is generated from the new node to the existing
+#' line, so that one-way streets are respected in the direction of travel.
+#'
+#' The line can continue past its first or last node (common in imported GTFS
+#' shapes, and when an itinerary is saved with a waypoint at its end). That part
+#' of the line is kept, and its tip becomes a waypoint. Otherwise, removing or
+#' moving the new node would also redraw the line up to the nearest stop.
+#'
+#' @param nodes Data frame of route nodes (see `rerouteNodeSegments()`), with
+#'   at least one row.
+#' @param points Data frame of route points with columns `index`, `lng`,
+#'   `lat`.
+#' @param lng,lat Numeric. Coordinates of the new node.
+#' @param at Character. End of the route to extend: `"end"` or `"start"`.
+#' @param drawing_mode,routing_server See `rerouteNodeSegments()`.
+#' @param stop One-row data frame with `stop_id` and `stop_name` if the new
+#'   node is a stop, or `NULL` (default) for a waypoint.
+#' @return A list with elements `nodes` and `points`. Point indices and node
+#'   ids are renumbered from 1.
+#' @noRd
+extendRoute <- function(
+  nodes,
+  points,
+  lng,
+  lat,
+  at = c("end", "start"),
+  drawing_mode,
+  routing_server,
+  stop = NULL
+) {
+  at <- match.arg(at)
+  at_start <- at == "start"
+
+  new_node <- function(lng, lat, index, stop = NULL) {
+    is_stop <- !is.null(stop)
+    data.frame(
+      node_id = 0L, # renumbered below
+      lng = lng,
+      lat = lat,
+      is_stop = is_stop,
+      stop_id = if (is_stop) stop$stop_id else "",
+      stop_name = if (is_stop) stop$stop_name else "",
+      speed_factor = if (is_stop) 1 else NA_real_,
+      index = index,
+      stringsAsFactors = FALSE
+    )
+  }
+  add_node <- function(node) {
+    if (at_start) rbind(node, nodes) else rbind(nodes, node)
+  }
+
+  tip_idx <- if (at_start) 1L else nrow(points)
+  tip <- c(points$lng[tip_idx], points$lat[tip_idx])
+
+  # Keep any line past the first or last node: its tip becomes a waypoint
+  end_node_idx <- nodes$index[if (at_start) 1 else nrow(nodes)]
+  if (end_node_idx != tip_idx) {
+    nodes <- add_node(new_node(tip[1], tip[2], tip_idx))
+  }
+
+  new_point <- c(lng, lat)
+  segment <- generateRouteSegment(
+    if (at_start) new_point else tip,
+    if (at_start) tip else new_point,
+    drawing_mode = drawing_mode,
+    routing_server = routing_server
+  )
+
+  # Drop the point of the segment that coincides with the tip of the line
+  shared <- if (at_start) nrow(segment) else 1
+  added <- data.frame(index = 0L, segment[-shared, c("lng", "lat")])
+
+  points <- if (at_start) rbind(added, points) else rbind(points, added)
+  points$index <- seq_len(nrow(points))
+
+  if (at_start) {
+    nodes$index <- nodes$index + nrow(added)
+  }
+  nodes <- add_node(new_node(
+    lng,
+    lat,
+    if (at_start) 1L else nrow(points),
+    stop
+  ))
+  nodes$node_id <- seq_len(nrow(nodes))
+
+  row.names(points) <- seq_len(nrow(points))
+  row.names(nodes) <- seq_len(nrow(nodes))
+
+  list(nodes = nodes, points = points)
+}
+
+#' Remove the first or last node of a route
+#'
+#' The line is trimmed back to the next remaining node.
+#'
+#' @param nodes,points See `extendRoute()`.
+#' @param at Character. Node to remove: the last (`"end"`) or the first
+#'   (`"start"`).
+#' @return A list with elements `nodes` and `points`, both with zero rows if
+#'   the only node was removed.
+#' @noRd
+removeEndNode <- function(nodes, points, at = c("end", "start")) {
+  at <- match.arg(at)
+
+  nodes <- nodes[-(if (at == "start") 1 else nrow(nodes)), ]
+  if (nrow(nodes) == 0) {
+    return(list(nodes = nodes, points = points[0, ]))
+  }
+
+  if (at == "start") {
+    nb_removed <- nodes$index[1] - 1
+    points <- points[points$index > nb_removed, ]
+    nodes$index <- nodes$index - nb_removed
+  } else {
+    points <- points[points$index <= max(nodes$index), ]
+  }
+
+  points$index <- seq_len(nrow(points))
+  nodes$node_id <- seq_len(nrow(nodes))
+  row.names(points) <- seq_len(nrow(points))
+  row.names(nodes) <- seq_len(nrow(nodes))
+
+  list(nodes = nodes, points = points)
+}

@@ -156,3 +156,176 @@ test_that("elastic move when a neighbour shares the moved node's point", {
   expect_equal(res$points$lat[4], 1)
   expect_equal(res$points[5:7, ], r$points[5:7, ], ignore_attr = TRUE)
 })
+
+# --- Extending the route from either end ---
+
+# Same route travelled in the opposite direction
+reverse_route <- function(r) {
+  n_pts <- nrow(r$points)
+  points <- r$points[n_pts:1, ]
+  points$index <- seq_len(n_pts)
+  nodes <- r$nodes[nrow(r$nodes):1, ]
+  nodes$index <- n_pts + 1L - nodes$index
+  nodes$node_id <- seq_len(nrow(nodes))
+  list(nodes = nodes, points = points)
+}
+
+expect_valid_route <- function(res) {
+  expect_equal(res$points$index, seq_len(nrow(res$points)))
+  expect_equal(res$nodes$node_id, seq_len(nrow(res$nodes)))
+  expect_false(is.unsorted(res$nodes$index))
+  expect_nodes_on_points(res)
+}
+
+test_that("a waypoint can be added at either end", {
+  r <- toy_route()
+
+  at_end <- extendRoute(r$nodes, r$points, 6, 1, "end", "free", "OSRM")
+  expect_valid_route(at_end)
+  expect_equal(at_end$points$lng, c(r$points$lng, 6))
+  expect_equal(at_end$nodes$stop_id, c("A", "", "B", ""))
+  expect_false(at_end$nodes$is_stop[4])
+
+  at_start <- extendRoute(r$nodes, r$points, -2, 1, "start", "free", "OSRM")
+  expect_valid_route(at_start)
+  expect_equal(at_start$points$lng, c(-2, r$points$lng))
+  expect_equal(at_start$nodes$stop_id, c("", "A", "", "B"))
+  expect_false(at_start$nodes$is_stop[1])
+})
+
+test_that("a stop can be added at either end", {
+  r <- toy_route()
+  stop <- data.frame(stop_id = "C", stop_name = "Stop C")
+
+  for (at in c("start", "end")) {
+    res <- extendRoute(r$nodes, r$points, 9, 9, at, "free", "OSRM", stop)
+    expect_valid_route(res)
+    added <- res$nodes[if (at == "start") 1 else 4, ]
+    expect_true(added$is_stop)
+    expect_equal(added$stop_id, "C")
+    expect_equal(added$stop_name, "Stop C")
+    expect_equal(added$speed_factor, 1)
+  }
+})
+
+test_that("a route with a single node can be extended from either end", {
+  r <- toy_route()
+  nodes <- r$nodes[1, ]
+  points <- r$points[1, ]
+
+  res <- extendRoute(nodes, points, 1, 1, "start", "free", "OSRM")
+  expect_valid_route(res)
+  expect_equal(res$nodes$stop_id, c("", "A"))
+
+  res <- extendRoute(nodes, points, 1, 1, "end", "free", "OSRM")
+  expect_valid_route(res)
+  expect_equal(res$nodes$stop_id, c("A", ""))
+})
+
+test_that("extending the start mirrors extending the end", {
+  # Routing stand-in: same path in both directions, with intermediate points
+  local_mocked_bindings(
+    generateRouteSegment = function(from_point, to_point, ...) {
+      data.frame(
+        lng = seq(from_point[1], to_point[1], length.out = 4),
+        lat = seq(from_point[2], to_point[2], length.out = 4)
+      )
+    }
+  )
+  r <- toy_route()
+  rev_r <- reverse_route(r)
+
+  # With and without a part of the line past the last (or first) stop
+  for (tail in c(FALSE, TRUE)) {
+    if (tail) {
+      r$nodes <- r$nodes[1:2, ]
+      rev_r <- reverse_route(r)
+    }
+    at_end <- extendRoute(r$nodes, r$points, 6, 1, "end", "network", "OSRM")
+    at_start <- extendRoute(
+      rev_r$nodes, rev_r$points, 6, 1, "start", "network", "OSRM"
+    )
+    expect_valid_route(at_end)
+    expect_valid_route(at_start)
+    expect_equal(reverse_route(at_start), at_end, ignore_attr = TRUE)
+  }
+})
+
+test_that("segments are routed in the direction of travel", {
+  calls <- list()
+  local_mocked_bindings(
+    generateRouteSegment = function(from_point, to_point, drawing_mode,
+                                    routing_server) {
+      calls[[length(calls) + 1]] <<- list(
+        from_point, to_point, drawing_mode, routing_server
+      )
+      data.frame(
+        lng = c(from_point[1], 50, 51, to_point[1]),
+        lat = c(from_point[2], 50, 51, to_point[2])
+      )
+    }
+  )
+  r <- toy_route()
+
+  res <- extendRoute(r$nodes, r$points, -2, 1, "start", "network", "Valhalla")
+  expect_equal(calls[[1]], list(c(-2, 1), c(0, 0), "network", "Valhalla"))
+  expect_equal(res$points$lng, c(-2, 50, 51, r$points$lng))
+
+  res <- extendRoute(r$nodes, r$points, 6, 1, "end", "network", "Valhalla")
+  expect_equal(calls[[2]], list(c(4, 0), c(6, 1), "network", "Valhalla"))
+  expect_equal(res$points$lng, c(r$points$lng, 50, 51, 6))
+})
+
+test_that("the line past the first or last stop is kept when extending", {
+  r <- toy_route()
+  # W is the only stop: the line continues past it on both sides
+  r$nodes <- r$nodes[2, ]
+
+  at_start <- extendRoute(r$nodes, r$points, -2, 1, "start", "free", "OSRM")
+  expect_valid_route(at_start)
+  expect_equal(at_start$points$lng, c(-2, r$points$lng))
+  # New node, tip of the existing line, W
+  expect_equal(at_start$nodes$index, c(1, 2, 5))
+
+  at_end <- extendRoute(r$nodes, r$points, 6, 1, "end", "free", "OSRM")
+  expect_valid_route(at_end)
+  expect_equal(at_end$points$lng, c(r$points$lng, 6))
+  expect_equal(at_end$nodes$index, c(4, 7, 8))
+
+  # Removing the new node gives the existing line back
+  expect_equal(
+    removeEndNode(at_start$nodes, at_start$points, "start")$points,
+    r$points
+  )
+  expect_equal(
+    removeEndNode(at_end$nodes, at_end$points, "end")$points,
+    r$points
+  )
+})
+
+# --- Removing a node at either end ---
+
+test_that("removing an end node trims the line to the next node", {
+  r <- toy_route()
+
+  res <- removeEndNode(r$nodes, r$points, "start")
+  expect_valid_route(res)
+  expect_equal(res$points$lng, r$points$lng[4:7])
+  expect_equal(res$nodes$stop_id, c("", "B"))
+
+  res <- removeEndNode(r$nodes, r$points, "end")
+  expect_valid_route(res)
+  expect_equal(res$points$lng, r$points$lng[1:4])
+  expect_equal(res$nodes$stop_id, c("A", ""))
+})
+
+test_that("removing the only node empties the route", {
+  r <- toy_route()
+  for (at in c("start", "end")) {
+    res <- removeEndNode(r$nodes[1, ], r$points[1, ], at)
+    expect_equal(nrow(res$nodes), 0)
+    expect_equal(nrow(res$points), 0)
+    expect_named(res$nodes, names(r$nodes))
+    expect_named(res$points, names(r$points))
+  }
+})

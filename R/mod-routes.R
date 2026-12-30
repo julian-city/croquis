@@ -271,6 +271,28 @@ routesServer <- function(
       showNotification(tr("notif_wp_moved", lang()), type = "message")
     }
 
+    # Helper: end of the itinerary that is being extended (see extendRoute())
+    extendingEnd <- function() {
+      if (isTRUE(prepend_mode())) "start" else "end"
+    }
+
+    # Helper: add a waypoint, or a stop if given, at the end being extended
+    extendItin <- function(lng, lat, stop = NULL) {
+      result <- extendRoute(
+        route_nodes(),
+        route_points(),
+        lng,
+        lat,
+        at = extendingEnd(),
+        drawing_mode = drawing_mode_reactive(),
+        routing_server = routing_server(),
+        stop = stop
+      )
+
+      route_points(result$points)
+      route_nodes(result$nodes)
+    }
+
     # Helper: determine drawing mode from route_type.
     # Road-surface modes (bus, tram, trolleybus) use network routing;
     # all others (metro, rail, ferry, cable car, etc.) use free drawing.
@@ -2063,100 +2085,7 @@ routesServer <- function(
               return()
             }
 
-            if (isTRUE(prepend_mode())) {
-              # --- PREPEND: add clicked stop BEFORE the current first node ---
-              from_point <- c(stop_coords[1], stop_coords[2])
-              to_point <- c(curr_nodes[1, ]$lng, curr_nodes[1, ]$lat)
-
-              new_segment <- generateRouteSegment(
-                from_point,
-                to_point,
-                drawing_mode = drawing_mode_reactive(),
-                routing_server = routing_server()
-              )
-
-              # All points except the last one become the new leading points;
-              # the last point of the segment coincides with the old first node,
-              # which already exists in curr_points at its old position.
-              nb_new_points <- nrow(new_segment) - 1
-
-              new_points <- new_segment[1:nb_new_points, ] |>
-                mutate(index = row_number(), .before = "lng")
-
-              # Shift all existing points' indices up by nb_new_points
-              curr_points <- curr_points |>
-                mutate(index = index + nb_new_points)
-
-              curr_points <- rbind(new_points, curr_points)
-              row.names(curr_points) <- 1:nrow(curr_points)
-
-              # Shift existing node indices up by nb_new_points; the new node
-              # takes index = 1 (matching the first point).
-              curr_nodes <- curr_nodes |>
-                mutate(index = index + nb_new_points)
-
-              new_node <- data.frame(
-                node_id = 1,
-                lng = stop_coords[1],
-                lat = stop_coords[2],
-                is_stop = TRUE,
-                stop_id = clicked_stop$stop_id,
-                stop_name = clicked_stop$stop_name,
-                speed_factor = 1,
-                index = 1,
-                stringsAsFactors = FALSE
-              )
-
-              curr_nodes <- rbind(new_node, curr_nodes) |>
-                mutate(node_id = row_number())
-              row.names(curr_nodes) <- 1:nrow(curr_nodes)
-
-              route_points(curr_points)
-              route_nodes(curr_nodes)
-            } else {
-              #Default append mode : add stops to end of sequence
-
-              nodes_a_idx_max <- max(curr_nodes$index)
-
-              from_lng <- curr_nodes[nrow(curr_nodes), ]$lng
-              from_lat <- curr_nodes[nrow(curr_nodes), ]$lat
-
-              from_point <- c(from_lng, from_lat)
-              to_point <- c(stop_coords[1], stop_coords[2])
-
-              new_segment <- generateRouteSegment(
-                from_point,
-                to_point,
-                drawing_mode = drawing_mode_reactive(),
-                routing_server = routing_server()
-              )
-
-              new_points <-
-                new_segment[2:nrow(new_segment), ] |>
-                mutate(index = row_number() + nodes_a_idx_max, .before = "lng")
-
-              curr_points <- rbind(curr_points, new_points)
-              row.names(curr_points) <- 1:nrow(curr_points)
-
-              new_node_index <- max(curr_points$index)
-
-              new_node <- data.frame(
-                node_id = max(curr_nodes$node_id) + 1,
-                lng = stop_coords[1],
-                lat = stop_coords[2],
-                is_stop = TRUE,
-                stop_id = clicked_stop$stop_id,
-                stop_name = clicked_stop$stop_name,
-                speed_factor = 1,
-                index = new_node_index,
-                stringsAsFactors = FALSE
-              )
-
-              curr_nodes <- rbind(curr_nodes, new_node)
-
-              route_points(curr_points)
-              route_nodes(curr_nodes)
-            }
+            extendItin(stop_coords[1], stop_coords[2], stop = clicked_stop)
           } else {
             # first ever node
             route_nodes(data.frame(
@@ -2276,14 +2205,11 @@ routesServer <- function(
               nodes_b <-
                 curr_nodes |>
                 filter(index > i) |>
-                mutate(
-                  node_id = node_id + 1,
-                  index = index + 1
-                )
+                mutate(index = index + 1)
 
               new_node <-
                 data.frame(
-                  node_id = max(nodes_a$node_id) + 1,
+                  node_id = 0, # renumbered below
                   lng = snap_lng,
                   lat = snap_lat,
                   is_stop = FALSE,
@@ -2293,7 +2219,8 @@ routesServer <- function(
                   index = new_pt_idx
                 )
 
-              curr_nodes <- rbind(nodes_a, new_node, nodes_b)
+              curr_nodes <- rbind(nodes_a, new_node, nodes_b) |>
+                mutate(node_id = row_number())
 
               row.names(curr_points) <- 1:nrow(curr_points)
               row.names(curr_nodes) <- 1:nrow(curr_nodes)
@@ -2307,88 +2234,11 @@ routesServer <- function(
             }
 
             if (!point_added) {
-              nodes_a_idx_max <- max(curr_nodes$index)
-
-              from_lng <- curr_nodes[nrow(curr_nodes), ]$lng
-              from_lat <- curr_nodes[nrow(curr_nodes), ]$lat
-
-              from_point <- c(from_lng, from_lat)
-              to_point <- c(click$lng, click$lat)
-
-              new_segment <- generateRouteSegment(
-                from_point,
-                to_point,
-                drawing_mode = drawing_mode_reactive(),
-                routing_server = routing_server()
-              )
-
-              new_points <-
-                new_segment[2:nrow(new_segment), ] |>
-                mutate(index = row_number() + nodes_a_idx_max, .before = "lng")
-
-              curr_points <- rbind(curr_points, new_points)
-              row.names(curr_points) <- 1:nrow(curr_points)
-
-              new_node_index <- max(curr_points$index)
-
-              new_node <- data.frame(
-                node_id = max(curr_nodes$node_id) + 1,
-                lng = click$lng,
-                lat = click$lat,
-                is_stop = FALSE,
-                stop_id = "",
-                stop_name = "",
-                speed_factor = NA_real_,
-                index = new_node_index,
-                stringsAsFactors = FALSE
-              )
-
-              curr_nodes <- rbind(curr_nodes, new_node)
-
-              route_points(curr_points)
-              route_nodes(curr_nodes)
+              extendItin(click$lng, click$lat)
             }
           } else if (nrow(curr_nodes) == 1) {
-            nodes_a_idx_max <- max(curr_nodes$index)
-
-            from_lng <- curr_nodes[nrow(curr_nodes), ]$lng
-            from_lat <- curr_nodes[nrow(curr_nodes), ]$lat
-
-            from_point <- c(from_lng, from_lat)
-            to_point <- c(click$lng, click$lat)
-
-            new_segment <- generateRouteSegment(
-              from_point,
-              to_point,
-              drawing_mode = drawing_mode_reactive(),
-              routing_server = routing_server()
-            )
-
-            new_points <-
-              new_segment[2:nrow(new_segment), ] |>
-              mutate(index = row_number() + nodes_a_idx_max, .before = "lng")
-
-            curr_points <- rbind(curr_points, new_points)
-            row.names(curr_points) <- 1:nrow(curr_points)
-
-            new_node_index <- max(curr_points$index)
-
-            new_node <- data.frame(
-              node_id = max(curr_nodes$node_id) + 1,
-              lng = click$lng,
-              lat = click$lat,
-              is_stop = FALSE,
-              stop_id = "",
-              stop_name = "",
-              speed_factor = NA_real_,
-              index = new_node_index,
-              stringsAsFactors = FALSE
-            )
-
-            curr_nodes <- rbind(curr_nodes, new_node)
-
-            route_points(curr_points)
-            route_nodes(curr_nodes)
+            # No line yet to insert a waypoint into
+            extendItin(click$lng, click$lat)
           } else {
             showNotification(
               "Click on a stop to start your route",
@@ -2540,67 +2390,16 @@ routesServer <- function(
       closest_idx <- which.min(distances)
 
       if (distances[closest_idx] < calculateThreshold(current_zoom())) {
-        if (closest_idx == 1) {
-          # REMOVING FIRST NODE OR ONLY NODE
-          if (nrow(curr_nodes) > 1) {
-            curr_nodes <- curr_nodes[-closest_idx, ]
-            curr_nodes$node_id <- 1:nrow(curr_nodes)
-
-            index_adj <- curr_nodes[1, ]$index - 1
-
-            curr_nodes <- curr_nodes |> mutate(index = index - index_adj)
-
-            curr_points <-
-              curr_points[(index_adj + 1):nrow(curr_points), ] |>
-              mutate(index = row_number())
-
-            row.names(curr_nodes) <- 1:nrow(curr_nodes)
-            row.names(curr_points) <- 1:nrow(curr_points)
-
-            route_nodes(curr_nodes)
-            route_points(curr_points)
-          } else {
-            route_nodes(data.frame(
-              node_id = integer(),
-              lng = numeric(),
-              lat = numeric(),
-              is_stop = logical(),
-              stop_id = character(),
-              stop_name = character(),
-              speed_factor = double(),
-              index = integer(),
-              stringsAsFactors = FALSE
-            ))
-            route_points(data.frame(
-              index = integer(),
-              lng = numeric(),
-              lat = numeric()
-            ))
-          }
-
-          # REMOVING LAST NODE
-        } else if (closest_idx == nrow(curr_nodes)) {
-          #LAST NODE
-          curr_nodes <- curr_nodes[-closest_idx, ]
-          row.names(curr_nodes) <- 1:nrow(curr_nodes)
-
-          if (nrow(curr_nodes) > 0) {
-            max_index <- max(curr_nodes$index)
-            curr_points <-
-              curr_points |>
-              filter(index <= max_index)
-            row.names(curr_points) <- 1:nrow(curr_points)
-          } else {
-            curr_points <- data.frame(
-              index = integer(),
-              lng = numeric(),
-              lat = numeric()
-            )
-          }
-
-          route_nodes(curr_nodes)
-          route_points(curr_points)
-        } else if (nrow(curr_nodes) > 2) {
+        if (closest_idx %in% c(1, nrow(curr_nodes))) {
+          # REMOVING FIRST, LAST OR ONLY NODE
+          result <- removeEndNode(
+            curr_nodes,
+            curr_points,
+            at = if (closest_idx == 1) "start" else "end"
+          )
+          route_nodes(result$nodes)
+          route_points(result$points)
+        } else {
           # REMOVING NODE IN MIDDLE
           before_idx <- closest_idx - 1
           after_idx <- closest_idx + 1
@@ -2684,39 +2483,28 @@ routesServer <- function(
       }
     })
 
-    # Backspace key handler
+    # Backspace key handler: removes the node at the end being extended
     observeEvent(input$backspace_pressed, {
-      curr_nodes <- route_nodes()
-      curr_points <- route_points()
+      if (nrow(route_nodes()) > 0) {
+        at <- extendingEnd()
+        result <- removeEndNode(route_nodes(), route_points(), at = at)
 
-      if (nrow(curr_nodes) > 0) {
-        curr_nodes <-
-          curr_nodes[-nrow(curr_nodes), ]
-
-        row.names(curr_nodes) <- 1:nrow(curr_nodes)
-
-        if (nrow(curr_nodes) > 0) {
-          max_index <- max(curr_nodes$index)
-          curr_points <-
-            curr_points |>
-            filter(index <= max_index)
-        } else {
-          curr_points <- data.frame(
-            index = integer(),
-            lng = numeric(),
-            lat = numeric()
-          )
-        }
-
-        route_nodes(curr_nodes)
-        route_points(curr_points)
+        route_nodes(result$nodes)
+        route_points(result$points)
         current_sequence(generateStopSequenceFromNodes(
           route_nodes(),
           active_itin_id()
         ))
 
         showNotification(
-          tr("notif_last_node_removed", lang()),
+          tr(
+            if (at == "start") {
+              "notif_first_node_removed"
+            } else {
+              "notif_last_node_removed"
+            },
+            lang()
+          ),
           type = "message"
         )
       }

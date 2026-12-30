@@ -623,9 +623,9 @@ i18n_dict <- list(
     es = "Alterne entre los modos de dibujo de red y simple. El modo de red calcula el trayecto a lo largo de la red vial de OpenStreetMap entre paradas y puntos de paso."
   ),
   instr_s3_li6 = c(
-    en = "Toggle between prepending and appending stops when drawing a route itinerary. Prepend mode adds stops clicked to the beginning of the stop sequence (the default is that stops clicked are added to the end).",
-    fr = "Basculez entre l'ajout des arr\u00eats au d\u00e9but ou \u00e0 la fin lors du dessin d'un itin\u00e9raire. Le mode d'ajout au d\u00e9but ins\u00e8re les arr\u00eats cliqu\u00e9s au d\u00e9but de la s\u00e9quence d'arr\u00eats (par d\u00e9faut, les arr\u00eats cliqu\u00e9s sont ajout\u00e9s \u00e0 la fin).",
-    es = "Alterne entre agregar paradas al inicio o al final al dibujar un itinerario. El modo de inserci\u00f3n al inicio agrega las paradas seleccionadas al principio de la secuencia (por defecto, las paradas se agregan al final)."
+    en = "Toggle between extending a route itinerary from its end or from its start. In prepend mode, the stops and waypoints you click are added to the beginning of the itinerary (by default, they are added to the end).",
+    fr = "Choisissez de prolonger un parcours type \u00e0 partir de sa fin ou de son d\u00e9but. En mode prolongement en amont, les arr\u00eats et les points de passage cliqu\u00e9s sont ajout\u00e9s au d\u00e9but du parcours type (par d\u00e9faut, ils sont ajout\u00e9s \u00e0 la fin).",
+    es = "Elija si desea extender un itinerario desde su final o desde su inicio. En el modo de inserci\u00f3n al inicio, las paradas y los puntos de paso en los que haga clic se agregan al principio del itinerario (por defecto, se agregan al final)."
   ),
   instr_s4 = c(
     en = "4. Define and edit service levels and speeds for routes in the schedule module",
@@ -1066,9 +1066,9 @@ i18n_dict <- list(
     es = "Editando: %s"
   ),
   routes_prepend_msg = c(
-    en = "Prepend mode: next stop clicks will be added to the START of the sequence.",
-    fr = "Mode d'insertion au d\u00e9but\u00a0: les prochains arr\u00eats cliqu\u00e9s seront ajout\u00e9s au D\u00c9BUT de la s\u00e9quence.",
-    es = "Modo de inserci\u00f3n al inicio: las pr\u00f3ximas paradas seleccionadas se agregar\u00e1n al INICIO de la secuencia."
+    en = "Prepend mode: clicks on stops or on the map will extend the itinerary from its START.",
+    fr = "Mode prolongement en amont : les clics sur les arr\u00eats ou sur la carte prolongeront le parcours type \u00e0 partir de son D\u00c9BUT.",
+    es = "Modo de inserci\u00f3n al inicio: los clics en las paradas o en el mapa extender\u00e1n el itinerario desde su INICIO."
   ),
   routes_click_to_build = c(
     en = "Click stops to build sequence. Right-click to remove.",
@@ -1076,9 +1076,9 @@ i18n_dict <- list(
     es = "Haga clic en las paradas para construir la secuencia. Clic derecho para eliminar."
   ),
   routes_prepend_label = c(
-    en = "Prepend stops to start of sequence",
-    fr = "Ins\u00e9rer les arr\u00eats au d\u00e9but de la s\u00e9quence",
-    es = "Insertar paradas al inicio de la secuencia"
+    en = "Extend from the start of the itinerary",
+    fr = "Prolonger \u00e0 partir du d\u00e9but du parcours type",
+    es = "Extender desde el inicio del itinerario"
   ),
 
   # Drawing mode toggle
@@ -1423,6 +1423,11 @@ i18n_dict <- list(
     en = "Node removed",
     fr = "N\u0153ud supprim\u00e9",
     es = "Nodo eliminado"
+  ),
+  notif_first_node_removed = c(
+    en = "First node removed",
+    fr = "Premier n\u0153ud supprim\u00e9",
+    es = "Primer nodo eliminado"
   ),
   notif_last_node_removed = c(
     en = "Last node removed",
