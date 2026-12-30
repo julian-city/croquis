@@ -202,6 +202,8 @@ en: 'Automatically generate stops within a drawn zone. Stops are placed at inter
   // -- Routes module: static panel chrome --
   routes_title:         { en: 'routes',    fr: 'lignes',       es: 'rutas'    },
   routes_panel_title:   { en: 'Routes',    fr: 'Lignes',       es: 'Rutas'    },
+  routes_show_all:      { en: 'Show all', fr: 'Tout afficher', es: 'Mostrar todo' },
+  routes_hide_all:      { en: 'Hide all', fr: 'Tout masquer', es: 'Ocultar todo' },
   routes_drawing_title: { en: 'Drawing Mode', fr: 'Mode de dessin', es: 'Modo de dibujo' },
   routes_stopseq_title: { en: 'Stop Sequence', fr: 'S\u00e9quence d\u2019arr\u00eats', es: 'Secuencia de paradas' },
   routes_drawing_desc:  {

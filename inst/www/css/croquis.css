@@ -732,6 +732,22 @@ body:has(.itin-unsaved-dialog, .route-import-dialog) #shiny-notification-panel {
 }
 
 /* Route List Panel Styles */
+.route-visibility-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.route-visibility-tools .btn {
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+.route-visibility-tools .btn i {
+  margin-right: 4px;
+}
+
 .route-list-container {
   max-height: calc(100vh - 450px);
   overflow-y: auto;
@@ -857,6 +873,27 @@ body:has(.itin-unsaved-dialog, .route-import-dialog) #shiny-notification-panel {
 
 .route-action-btn.expand-btn {
   font-size: 10px;
+}
+
+/* Eye icon at the end of a route row */
+.route-action-btn.visibility-btn {
+  flex-shrink: 0;
+  margin-left: 6px;
+  color: #888;
+}
+
+.route-action-btn.visibility-btn:hover {
+  color: var(--text-color);
+}
+
+.route-list-row:not(.route-hidden) .visibility-btn .fa-eye-slash,
+.route-list-row.route-hidden .visibility-btn .fa-eye {
+  display: none;
+}
+
+.route-list-row.route-hidden .route-color-badge,
+.route-list-row.route-hidden .route-info {
+  opacity: 0.45;
 }
 
 /* Itinerary sub-rows */

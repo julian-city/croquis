@@ -74,6 +74,12 @@ calculateThreshold <- function(zoom, pixels = 10) {
   pixels * degrees_per_pixel
 }
 
+# Leaflet group holding the itineraries of a route. The slash keeps it apart
+# from the other groups of the map, such as "route_nodes".
+routeGroup <- function(route_id) {
+  paste0("routes/", route_id, recycle0 = TRUE)
+}
+
 routeLineWeight <- function(route_type) {
   switch(
     as.character(route_type),

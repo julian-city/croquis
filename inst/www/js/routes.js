@@ -16,6 +16,24 @@ function toggleRouteExpand(routeId) {
   Shiny.setInputValue(routesNs + 'route_list_toggle_expand', {id: routeId, ts: Math.random()}, {priority: 'event'});
 }
 
+// Show / hide a route on the map (eye icon on route row)
+function toggleRouteVisibility(routeId) {
+  Shiny.setInputValue(routesNs + 'route_list_toggle_visibility', {id: routeId, ts: Math.random()}, {priority: 'event'});
+}
+
+// Show / hide all routes on the map
+function setAllRoutesVisible(visible) {
+  Shiny.setInputValue(routesNs + 'route_list_set_all_visible', {visible: visible, ts: Math.random()}, {priority: 'event'});
+}
+
+// Update the eye icons without rebuilding the list, which would erase what is
+// typed in an open form
+Shiny.addCustomMessageHandler('setHiddenRoutes', function(data) {
+  document.querySelectorAll('.route-list-row[data-route-id]').forEach(function(row) {
+    row.classList.toggle('route-hidden', data.ids.includes(row.dataset.routeId));
+  });
+});
+
 // Edit route details (pencil icon on route row)
 function editRouteFromList(routeId) {
   guardItinDraft(function() {

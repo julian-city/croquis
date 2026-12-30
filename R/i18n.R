@@ -1002,6 +1002,17 @@ i18n_dict <- list(
     es = "El modo red traza la ruta a lo largo de las calles. El modo libre dibuja l\u00edneas rectas entre paradas y puntos de paso."
   ),
 
+  routes_show_all = c(
+    en = "Show all",
+    fr = "Tout afficher",
+    es = "Mostrar todo"
+  ),
+  routes_hide_all = c(
+    en = "Hide all",
+    fr = "Tout masquer",
+    es = "Ocultar todo"
+  ),
+
   # ========================================================================
   # Routes module - dynamic content (translated via tr() in renderUI)
   # ========================================================================
@@ -1016,6 +1027,11 @@ i18n_dict <- list(
     en = "Add new itinerary",
     fr = "Ajouter un nouveau parcours type",
     es = "Agregar nuevo itinerario"
+  ),
+  routes_toggle_visibility = c(
+    en = "Show / hide on map",
+    fr = "Afficher / masquer sur la carte",
+    es = "Mostrar / ocultar en el mapa"
   ),
   routes_edit_title = c(
     en = "Edit route",

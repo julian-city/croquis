@@ -222,7 +222,15 @@ sort_routes <- function(routes) {
 }
 
 # Build a normal (non-editing) route row
-build_route_row <- function(route, is_expanded) {
+#
+# is_hidden: whether the route is hidden from the map. Both eye icons are in the
+# button, and the "route-hidden" class of the row picks the one to display.
+build_route_row <- function(
+  route,
+  is_expanded,
+  is_hidden = FALSE,
+  lang = "en"
+) {
   expand_icon <- if (is_expanded) {
     htmltools::HTML("&#9660;")
   } else {
@@ -230,7 +238,12 @@ build_route_row <- function(route, is_expanded) {
   }
 
   div(
-    class = paste0("route-list-row", if (is_expanded) " expanded" else ""),
+    class = paste0(
+      "route-list-row",
+      if (is_expanded) " expanded" else "",
+      if (is_hidden) " route-hidden" else ""
+    ),
+    `data-route-id` = route$route_id,
     onclick = sprintf("toggleRouteExpand('%s')", route$route_id),
     tags$button(
       class = "route-action-btn expand-btn",
@@ -240,7 +253,18 @@ build_route_row <- function(route, is_expanded) {
       ),
       expand_icon
     ),
-    build_route_label(route)
+    build_route_label(route),
+    tags$button(
+      class = "route-action-btn visibility-btn",
+      onclick = sprintf(
+        "event.stopPropagation(); toggleRouteVisibility('%s')",
+        route$route_id
+      ),
+      title = tr("routes_toggle_visibility", lang),
+      htmltools::HTML(
+        '<i class="fa-solid fa-eye"></i><i class="fa-solid fa-eye-slash"></i>'
+      )
+    )
   )
 }
 
