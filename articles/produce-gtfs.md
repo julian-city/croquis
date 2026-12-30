@@ -140,7 +140,8 @@ while creating your route itinerary, which determines how stops and
 waypoints are connected: either along the road network using `OSRM` or
 by connecting nodes directly. To delete a stop or waypoint from a route
 itinerary, right-click on it. Hitting `backspace` on your keyboard will
-delete the last stop in the stop sequence.
+delete the last stop or waypoint of the itinerary, or the first one if
+you are extending the itinerary from its start (prepend mode).
 
 In our Toronto Island Ferries example, each route itinerary only
 consists of two stops. Since we selected `Ferry` as the route type in
@@ -393,23 +394,26 @@ other new stations to the stop sequence along the way. Click `Save` in
 the left-hand routes panel to confirm your edits.
 
 For the itinerary that starts at Wilshire / La Cienaga and ends at Union
-Station, you will need to activate **prepend** mode in order to add
-stops to the beginning of the sequence instead of at the end. The
-prepend mode toggle appears once you activate editing mode with the
-pencil icon. Activate prepend mode and click on the stops towards
-Westwood / VA station to connect them first with straight lines. Then,
-you can click along the route to add waypoints. You can move them by
-clicking on them again once they have been created and clicking on the
-desired spot or dragging them there.
+Station, you will need to activate **prepend** mode in order to extend
+the itinerary from its start instead of from its end. The prepend mode
+toggle (`Extend from the start of the itinerary`) appears once you
+activate editing mode with the pencil icon. Activate prepend mode, then
+proceed as you did for the other direction: click on the map to extend
+the itinerary with waypoints along Wilshire Boulevard, starting from
+Wilshire / La Cienaga, and click on each new station to add it to the
+beginning of the stop sequence, until you reach Westwood / VA Hospital.
+You can move a waypoint by clicking on it and then clicking on the
+desired spot or dragging it there.
 
 ![Extend both inbound and outbound itineraries to the new terminus at
 Westwood / VA Hospital. For the Eastbound itinerary, activate prepend
-stops mode to add stops to the start of sequence instead of at the
-end.](img/la_metro_dlineext.png)
+mode to add stops and waypoints to the start of the itinerary instead of
+at the end.](img/la_metro_dlineext.png)
 
 Extend both inbound and outbound itineraries to the new terminus at
 Westwood / VA Hospital. For the Eastbound itinerary, activate prepend
-stops mode to add stops to the start of sequence instead of at the end.
+mode to add stops and waypoints to the start of the itinerary instead of
+at the end.
 
 For this example, modifying the schedule details is optional if we want
 to preserve the same level of service in the output GTFS. Click on the
