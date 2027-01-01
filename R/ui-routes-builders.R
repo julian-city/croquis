@@ -221,14 +221,28 @@ sort_routes <- function(routes) {
   routes[order(routes$route_type, routes$route_short_name), ]
 }
 
+# Eye icon at the end of a route or itinerary row. Both icons are in the button,
+# and the class of the row picks the one to display: "map-hidden", "map-partial"
+# (routes with some itineraries hidden) or none.
+build_visibility_btn <- function(onclick, lang = "en") {
+  tags$button(
+    class = "route-action-btn visibility-btn",
+    onclick = paste0("event.stopPropagation(); ", onclick),
+    title = tr("routes_toggle_visibility", lang),
+    htmltools::HTML(
+      '<i class="fa-solid fa-eye"></i><i class="fa-solid fa-eye-slash"></i>'
+    )
+  )
+}
+
 # Build a normal (non-editing) route row
 #
-# is_hidden: whether the route is hidden from the map. Both eye icons are in the
-# button, and the "route-hidden" class of the row picks the one to display.
+# map_state: "shown", "partial" or "hidden" (see routeMapState()), or NA for a
+# route without itineraries, which has nothing to show or hide.
 build_route_row <- function(
   route,
   is_expanded,
-  is_hidden = FALSE,
+  map_state = "shown",
   lang = "en"
 ) {
   expand_icon <- if (is_expanded) {
@@ -241,7 +255,7 @@ build_route_row <- function(
     class = paste0(
       "route-list-row",
       if (is_expanded) " expanded" else "",
-      if (is_hidden) " route-hidden" else ""
+      if (map_state %in% c("hidden", "partial")) paste0(" map-", map_state)
     ),
     `data-route-id` = route$route_id,
     onclick = sprintf("toggleRouteExpand('%s')", route$route_id),
@@ -254,17 +268,12 @@ build_route_row <- function(
       expand_icon
     ),
     build_route_label(route),
-    tags$button(
-      class = "route-action-btn visibility-btn",
-      onclick = sprintf(
-        "event.stopPropagation(); toggleRouteVisibility('%s')",
-        route$route_id
-      ),
-      title = tr("routes_toggle_visibility", lang),
-      htmltools::HTML(
-        '<i class="fa-solid fa-eye"></i><i class="fa-solid fa-eye-slash"></i>'
+    if (!is.na(map_state)) {
+      build_visibility_btn(
+        sprintf("toggleRouteVisibility('%s')", route$route_id),
+        lang
       )
-    )
+    }
   )
 }
 
@@ -353,9 +362,13 @@ build_itin_form <- function(
 # stop_count, distance_km) add endpoint and metrics sub-rows
 # beneath the headsign. When NULL / 0 the sub-rows are omitted,
 # so newly created itineraries with no stops degrade gracefully.
+#
+# is_hidden: whether the itinerary is hidden from the map. The active itinerary
+# is being edited, so it is always on the map and has no eye icon.
 build_itin_row <- function(
   itin,
   is_active,
+  is_hidden = FALSE,
   first_stop_name = NULL,
   last_stop_name = NULL,
   stop_count = 0L,
@@ -390,7 +403,11 @@ build_itin_row <- function(
 
   # -- row assembly -------------------------------------------------------
   div(
-    class = paste0("itin-list-row", if (is_active) " active-itin" else ""),
+    class = paste0(
+      "itin-list-row",
+      if (is_active) " active-itin" else if (is_hidden) " map-hidden"
+    ),
+    `data-itin-id` = if (!is_active) itin$itin_id,
     onclick = sprintf("viewItinFromList('%s')", itin$itin_id),
     span(
       class = "itin-direction-badge",
@@ -439,7 +456,13 @@ build_itin_row <- function(
         ),
         title = tr("itin_delete_title", lang),
         htmltools::HTML('<i class="fa-solid fa-trash"></i>')
-      )
+      ),
+      if (!is_active) {
+        build_visibility_btn(
+          sprintf("toggleItinVisibility('%s')", itin$itin_id),
+          lang
+        )
+      }
     )
   )
 }

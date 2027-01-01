@@ -166,12 +166,13 @@ routesServer <- function(
     # itin ids highlighted on map
     highlighted_itin_ids <- reactiveVal(character(0))
 
-    # Routes hidden from the map with the eye icons. Only a viewing preference:
-    # not saved in the project, nor part of undo / redo.
-    hidden_route_ids <- reactiveVal(character(0))
+    # Itineraries hidden from the map with the eye icons. Only a viewing
+    # preference: not saved in the project, nor part of undo / redo.
+    # A route is hidden when all its itineraries are (see routeMapState()).
+    hidden_itin_ids <- reactiveVal(character(0))
 
     # Groups in which the itineraries on the map were last drawn
-    drawn_route_groups <- character(0)
+    drawn_itin_groups <- character(0)
 
     # Reactive values for the combined routes/shapes functionality
     current_sequence <- reactiveVal(data.frame(
@@ -263,10 +264,10 @@ routesServer <- function(
       #drawing_mode_reactive("network")
     }
 
-    # Helper: hide a route from the map, or show it again
-    setRouteHidden <- function(route_id, hidden) {
-      others <- setdiff(hidden_route_ids(), route_id)
-      hidden_route_ids(if (hidden) c(others, route_id) else others)
+    # Helper: hide itineraries from the map, or show them again
+    setItinsHidden <- function(itin_ids, hidden) {
+      others <- setdiff(hidden_itin_ids(), itin_ids)
+      hidden_itin_ids(if (hidden) c(others, itin_ids) else others)
     }
 
     # Helper: commit a waypoint move to new coordinates.
@@ -402,8 +403,9 @@ routesServer <- function(
       editing_itin <- itin_editing_id()
       adding_itin_route <- itin_adding_for_route()
       # isolate: rebuilding the list would erase what is typed in an open form,
-      # so the eye icons are updated in the browser (see "setHiddenRoutes")
-      hidden_routes <- isolate(hidden_route_ids())
+      # so the eye icons are updated in the browser (see "setMapVisibility")
+      hidden_itins <- isolate(hidden_itin_ids())
+      map_states <- routeMapState(current_data$itin, hidden_itins)
 
       rows <- list()
 
@@ -442,7 +444,7 @@ routesServer <- function(
           rows[[length(rows) + 1]] <- build_route_row(
             route,
             is_expanded,
-            is_hidden = route$route_id %in% hidden_routes,
+            map_state = map_states[as.character(route$route_id)],
             lang = lang()
           )
 
@@ -596,6 +598,7 @@ routesServer <- function(
                     build_itin_row(
                       itin,
                       is_active,
+                      is_hidden = itin$itin_id %in% hidden_itins,
                       first_stop_name = first_sn,
                       last_stop_name = last_sn,
                       stop_count = n_stops,
@@ -615,6 +618,7 @@ routesServer <- function(
                     build_itin_row(
                       itin,
                       is_active,
+                      is_hidden = itin$itin_id %in% hidden_itins,
                       first_stop_name = first_sn,
                       last_stop_name = last_sn,
                       stop_count = n_stops,
@@ -680,29 +684,55 @@ routesServer <- function(
       }
     })
 
-    # Show / hide a route on the map (eye icon)
+    # Show / hide a route on the map (eye icon). If only some of its itineraries
+    # are hidden, the first click shows them all.
     observeEvent(input$route_list_toggle_visibility, {
-      route_id <- input$route_list_toggle_visibility$id
-      setRouteHidden(route_id, !route_id %in% hidden_route_ids())
+      itin <- ssfs()$itin
+      itin_ids <- itin$itin_id[
+        itin$route_id == input$route_list_toggle_visibility$id
+      ]
+      setItinsHidden(itin_ids, !any(itin_ids %in% hidden_itin_ids()))
     })
 
-    # Show / hide all routes on the map
+    # Show / hide an itinerary on the map (eye icon)
+    observeEvent(input$itin_list_toggle_visibility, {
+      itin_id <- input$itin_list_toggle_visibility$id
+      setItinsHidden(itin_id, !itin_id %in% hidden_itin_ids())
+    })
+
+    # Show / hide everything on the map
     observeEvent(input$route_list_set_all_visible, {
-      hidden_route_ids(
+      hidden_itin_ids(
         if (isTRUE(input$route_list_set_all_visible$visible)) {
           character(0)
         } else {
-          ssfs()$routes$route_id
+          ssfs()$itin$itin_id
         }
       )
     })
 
+    # Forget hidden itineraries that no longer exist (deleted, renamed, undone),
+    # as a new itinerary can reuse their id
+    observeEvent(
+      ssfs(),
+      {
+        hidden <- hidden_itin_ids()
+        hidden_itin_ids(hidden[hidden %in% ssfs()$itin$itin_id])
+      },
+      priority = 10
+    )
+
     # Update the eye icons in the list
     observe({
-      # as.list: a single id must also reach the browser as an array
+      hidden <- hidden_itin_ids()
+      # as.list: a single id must also reach the browser as an array, and the
+      # route states as an object
       session$sendCustomMessage(
-        "setHiddenRoutes",
-        list(ids = as.list(hidden_route_ids()))
+        "setMapVisibility",
+        list(
+          hidden_itins = as.list(hidden),
+          route_states = as.list(routeMapState(ssfs()$itin, hidden))
+        )
       )
     })
 
@@ -915,12 +945,6 @@ routesServer <- function(
 
         ssfs(current_data)
 
-        if (new_route_id != old_route_id) {
-          was_hidden <- old_route_id %in% hidden_route_ids()
-          setRouteHidden(old_route_id, FALSE)
-          setRouteHidden(new_route_id, was_hidden)
-        }
-
         if (
           !is.null(routes_expanded_id()) && routes_expanded_id() == old_route_id
         ) {
@@ -954,7 +978,6 @@ routesServer <- function(
         current_data$routes$route_id != route_to_delete,
       ]
       ssfs(current_data)
-      setRouteHidden(route_to_delete, FALSE)
 
       if (
         !is.null(routes_expanded_id()) &&
@@ -1316,8 +1339,8 @@ routesServer <- function(
         }
 
         ssfs(current_data)
-        # The saved itinerary would vanish from the map if its route was hidden
-        setRouteHidden(route_id, FALSE)
+        # Otherwise it would vanish from the map if it was hidden before editing
+        setItinsHidden(new_itin_id, FALSE)
         clearInputs()
         session$sendCustomMessage("scrollToRoute", route_id)
         showNotification(tr("notif_itin_saved", lang()), type = "message")
@@ -1368,7 +1391,6 @@ routesServer <- function(
         }
 
         ssfs(current_data)
-        setRouteHidden(route_id, FALSE)
         clearInputs()
         session$sendCustomMessage("scrollToRoute", route_id)
         showNotification(tr("notif_itin_saved", lang()), type = "message")
@@ -1724,8 +1746,8 @@ routesServer <- function(
       {
         map_ready(FALSE)
         # Once there are stops, the center only changes when another network is
-        # loaded, whose routes can have the same ids as the previous ones
-        hidden_route_ids(character(0))
+        # loaded, whose itineraries can have the same ids as the previous ones
+        hidden_itin_ids(character(0))
       },
       priority = 10
     )
@@ -1745,10 +1767,11 @@ routesServer <- function(
       current_data <- ssfs()
       current_active <- active_itin_id()
 
-      # Each route has its own group, so that it can be hidden without redrawing
+      # Each itinerary has its own group, so that it can be hidden without
+      # redrawing
       proxy <- leaflet::leafletProxy("routes_map") |>
-        leaflet::clearGroup(drawn_route_groups)
-      drawn_route_groups <<- routeGroup(unique(current_data$itin$route_id))
+        leaflet::clearGroup(drawn_itin_groups)
+      drawn_itin_groups <<- itinGroup(current_data$itin$itin_id)
 
       if (!is.null(current_data$itin) && nrow(current_data$itin) > 0) {
         # Build draw order: High route_type first, low route_type last (drawn on stop)
@@ -1830,7 +1853,7 @@ routesServer <- function(
             leaflet::addPolylines(
               lng = line_coords[, 1],
               lat = line_coords[, 2],
-              group = routeGroup(route_id_i),
+              group = itinGroup(itin_id_i),
               color = line_color,
               weight = line_weight,
               opacity = 0.6,
@@ -1851,34 +1874,30 @@ routesServer <- function(
       }
     })
 
-    # ---- Hidden routes ----
-    # Depends on ssfs() too: a route brought back by undo can have a group that
-    # was hidden before
+    # ---- Hidden itineraries ----
+    # Depends on ssfs() too: an itinerary brought back by undo can have a group
+    # that was hidden before
     observe({
       req(map_ready())
-      hidden <- hidden_route_ids()
-      shown <- setdiff(ssfs()$routes$route_id, hidden)
+      hidden <- hidden_itin_ids()
+      shown <- setdiff(ssfs()$itin$itin_id, hidden)
 
       leaflet::leafletProxy("routes_map") |>
-        leaflet::hideGroup(routeGroup(hidden)) |>
-        leaflet::showGroup(routeGroup(shown))
+        leaflet::hideGroup(itinGroup(hidden)) |>
+        leaflet::showGroup(itinGroup(shown))
     })
 
     # ---- Highlight underlay ----
     observe({
       req(map_ready())
-      hl_ids <- highlighted_itin_ids()
-      hidden <- hidden_route_ids()
+      hl_ids <- setdiff(highlighted_itin_ids(), hidden_itin_ids())
       current_data <- ssfs()
 
       proxy <- leaflet::leafletProxy("routes_map") |>
         leaflet::clearGroup("highlight")
 
       if (length(hl_ids) > 0 && nrow(current_data$itin) > 0) {
-        hl_itins <- current_data$itin[
-          current_data$itin$itin_id %in% hl_ids &
-            !current_data$itin$route_id %in% hidden,
-        ]
+        hl_itins <- current_data$itin[current_data$itin$itin_id %in% hl_ids, ]
         for (j in seq_len(nrow(hl_itins))) {
           hl_coords <- st_coordinates(hl_itins$geometry[j])
           proxy <- proxy |>

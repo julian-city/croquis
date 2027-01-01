@@ -21,16 +21,21 @@ function toggleRouteVisibility(routeId) {
   Shiny.setInputValue(routesNs + 'route_list_toggle_visibility', {id: routeId, ts: Math.random()}, {priority: 'event'});
 }
 
-// Show / hide all routes on the map
+// Show / hide everything on the map
 function setAllRoutesVisible(visible) {
   Shiny.setInputValue(routesNs + 'route_list_set_all_visible', {visible: visible, ts: Math.random()}, {priority: 'event'});
 }
 
 // Update the eye icons without rebuilding the list, which would erase what is
 // typed in an open form
-Shiny.addCustomMessageHandler('setHiddenRoutes', function(data) {
+Shiny.addCustomMessageHandler('setMapVisibility', function(data) {
   document.querySelectorAll('.route-list-row[data-route-id]').forEach(function(row) {
-    row.classList.toggle('route-hidden', data.ids.includes(row.dataset.routeId));
+    var state = data.route_states[row.dataset.routeId];
+    row.classList.toggle('map-hidden', state === 'hidden');
+    row.classList.toggle('map-partial', state === 'partial');
+  });
+  document.querySelectorAll('.itin-list-row[data-itin-id]').forEach(function(row) {
+    row.classList.toggle('map-hidden', data.hidden_itins.includes(row.dataset.itinId));
   });
 });
 

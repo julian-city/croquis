@@ -875,7 +875,7 @@ body:has(.itin-unsaved-dialog, .route-import-dialog) #shiny-notification-panel {
   font-size: 10px;
 }
 
-/* Eye icon at the end of a route row */
+/* Eye icon at the end of a route or itinerary row */
 .route-action-btn.visibility-btn {
   flex-shrink: 0;
   margin-left: 6px;
@@ -886,13 +886,23 @@ body:has(.itin-unsaved-dialog, .route-import-dialog) #shiny-notification-panel {
   color: var(--text-color);
 }
 
-.route-list-row:not(.route-hidden) .visibility-btn .fa-eye-slash,
-.route-list-row.route-hidden .visibility-btn .fa-eye {
+.visibility-btn .fa-eye-slash,
+.map-hidden .visibility-btn .fa-eye {
   display: none;
 }
 
-.route-list-row.route-hidden .route-color-badge,
-.route-list-row.route-hidden .route-info {
+.map-hidden .visibility-btn .fa-eye-slash {
+  display: inline-block;
+}
+
+/* map-partial: route with only some of its itineraries hidden.
+   The stops of a hidden itinerary, already grey, are left as they are: they tell
+   apart itineraries with the same headsign. */
+.map-partial .visibility-btn .fa-eye,
+.map-hidden .route-color-badge,
+.map-hidden .route-info,
+.map-hidden .itin-direction-badge,
+.map-hidden .itin-info-display {
   opacity: 0.45;
 }
 
@@ -906,6 +916,18 @@ body:has(.itin-unsaved-dialog, .route-import-dialog) #shiny-notification-panel {
   cursor: pointer;
   transition: background-color 0.15s ease;
   font-size: 12px;
+}
+
+/* Four icons in the width of three, the eye below that of the route */
+.itin-list-row .route-actions {
+  gap: 0;
+  margin-left: 6px;
+  margin-right: 4px;
+}
+
+.itin-list-row .route-action-btn {
+  width: 22px;
+  margin-left: 0;
 }
 
 .itin-list-row:hover {

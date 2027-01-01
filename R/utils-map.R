@@ -74,10 +74,22 @@ calculateThreshold <- function(zoom, pixels = 10) {
   pixels * degrees_per_pixel
 }
 
-# Leaflet group holding the itineraries of a route. The slash keeps it apart
-# from the other groups of the map, such as "route_nodes".
-routeGroup <- function(route_id) {
-  paste0("routes/", route_id, recycle0 = TRUE)
+# Leaflet group holding an itinerary, so that it can be hidden on its own. The
+# slash keeps it apart from the other groups of the map.
+itinGroup <- function(itin_id) {
+  paste0("itin/", itin_id, recycle0 = TRUE)
+}
+
+# Whether the itineraries of each route are on the map: all ("shown"), some
+# ("partial") or none ("hidden"). Returns a vector named by route id, without
+# the routes that have no itineraries.
+routeMapState <- function(itin, hidden_itin_ids) {
+  is_hidden <- split(itin$itin_id %in% hidden_itin_ids, itin$route_id)
+  vapply(
+    is_hidden,
+    function(x) if (all(x)) "hidden" else if (any(x)) "partial" else "shown",
+    character(1)
+  )
 }
 
 routeLineWeight <- function(route_type) {

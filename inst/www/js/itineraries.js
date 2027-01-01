@@ -3,6 +3,11 @@ function viewItinFromList(itinId) {
   Shiny.setInputValue(routesNs + 'itin_list_view_click', {id: itinId, ts: Math.random()}, {priority: 'event'});
 }
 
+// Show / hide an itinerary on the map (eye icon on itinerary row)
+function toggleItinVisibility(itinId) {
+  Shiny.setInputValue(routesNs + 'itin_list_toggle_visibility', {id: itinId, ts: Math.random()}, {priority: 'event'});
+}
+
 // Edit itinerary (pencil icon - loads for map editing)
 function editItinFromList(itinId) {
   guardItinDraft(function() {
